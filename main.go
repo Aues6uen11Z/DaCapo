@@ -28,14 +28,26 @@ func main() {
 
 	model.InitDB()
 
+	settings, err := model.LoadSettings()
+	if err != nil {
+		utils.Logger.Fatal("Failed to load settings")
+	}
+	if settings.NormalizeListenRange() {
+		if err := model.SaveSettings(settings); err != nil {
+			utils.Logger.Warn("Failed to save normalized settings:", err)
+		} else {
+			utils.Logger.Warn("Missing access token for LAN mode, fell back to local mode")
+		}
+	}
+
 	r := router.SetupRouter()
-	go r.Run(":48596")
+	go r.Run(settings.ListenAddr())
 
 	// Create an instance of the app structure
-	app := app.NewApp()
+	appInstance := app.NewApp()
 
 	// Create application with options
-	err := wails.Run(&options.App{
+	err = wails.Run(&options.App{
 		Title:             "DaCapo",
 		Width:             1200,
 		Height:            800,
@@ -53,17 +65,17 @@ func main() {
 		Menu:             nil,
 		Logger:           utils.WailsLogger,
 		LogLevel:         logger.DEBUG,
-		OnStartup:        app.Startup,
-		OnDomReady:       app.DomReady,
-		OnBeforeClose:    app.BeforeClose,
-		OnShutdown:       app.Shutdown,
+		OnStartup:        appInstance.Startup,
+		OnDomReady:       appInstance.DomReady,
+		OnBeforeClose:    appInstance.BeforeClose,
+		OnShutdown:       appInstance.Shutdown,
 		WindowStartState: options.Normal,
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId:               "95dcd591-3f9a-46d0-ac94-90b1ab2dce5f",
-			OnSecondInstanceLaunch: app.OnSecondInstanceLaunch,
+			OnSecondInstanceLaunch: appInstance.OnSecondInstanceLaunch,
 		},
 		Bind: []interface{}{
-			app,
+			appInstance,
 		},
 		// Windows platform specific options
 		Windows: &windows.Options{

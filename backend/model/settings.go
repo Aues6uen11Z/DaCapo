@@ -2,8 +2,10 @@ package model
 
 import (
 	"dacapo/backend/utils"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -17,12 +19,20 @@ type AppSettings struct {
 	AutoActionType    string `yaml:"auto_action_type"`
 	MaxBgConcurrent   int    `yaml:"max_bg_concurrent"`
 	ServerChanSendKey string `yaml:"serverchan_sendkey"`
+	ListenRemote      bool   `yaml:"listen_remote"`
+	AccessToken       string `yaml:"access_token"`
 }
 
-const settingsPath = "settings.yml"
+var settingsFilePath = "settings.yml"
 
 // LoadSettings loads settings from YAML file
 func LoadSettings() (*AppSettings, error) {
+	return loadSettingsFromFile(settingsFilePath)
+}
+
+// loadSettingsFromFile loads settings from a specific YAML file path.
+// It is separated from LoadSettings so tests can drive a temp file.
+func loadSettingsFromFile(path string) (*AppSettings, error) {
 	settings := &AppSettings{
 		// Set default values
 		Language:          "", // Empty initially for auto-detection
@@ -33,13 +43,15 @@ func LoadSettings() (*AppSettings, error) {
 		AutoActionType:    "none",
 		MaxBgConcurrent:   0,  // Default to 0 (no limit)
 		ServerChanSendKey: "", // Default to empty (disabled)
+		ListenRemote:      false,
+		AccessToken:       "",
 	} // Create settings directory if it doesn't exist
-	if err := os.MkdirAll(filepath.Dir(settingsPath), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return settings, err
 	}
 
 	// Check if settings file exists
-	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
 		// Create settings file with default values
 		if err := SaveSettings(settings); err != nil {
 			utils.Logger.Warn("Failed to create default settings file:", err)
@@ -48,7 +60,7 @@ func LoadSettings() (*AppSettings, error) {
 	}
 
 	// Read existing settings file
-	data, err := os.ReadFile(settingsPath)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		utils.Logger.Warn("Failed to read settings file:", err)
 		return settings, err
@@ -60,13 +72,65 @@ func LoadSettings() (*AppSettings, error) {
 		return settings, err
 	}
 
+	// Old settings files may lack newly added keys. Fill them with defaults
+	// so upgrades keep a complete settings file instead of staying sparse.
+	if err := fillMissingSettings(path, data, settings); err != nil {
+		utils.Logger.Warn("Failed to fill missing settings fields:", err)
+	}
+
 	return settings, nil
+}
+
+// fillMissingSettings writes default values back for keys absent in the file.
+func fillMissingSettings(path string, data []byte, settings *AppSettings) error {
+	var raw map[string]any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	changed := false
+	if _, ok := raw["listen_remote"]; !ok {
+		settings.ListenRemote = false
+		changed = true
+	}
+	if _, ok := raw["access_token"]; !ok {
+		settings.AccessToken = ""
+		changed = true
+	}
+	if changed {
+		return saveSettingsToFile(path, settings)
+	}
+	return nil
+}
+
+// ListenAddr returns the listen address derived from ListenRemote.
+func (s *AppSettings) ListenAddr() string {
+	if s.ListenRemote {
+		return "0.0.0.0:48596"
+	}
+	return "127.0.0.1:48596"
+}
+
+// NormalizeListenRange falls back to local mode when LAN mode is enabled
+// without an access token, so a broken settings file cannot lock the app out.
+// It reports whether recovery changed the value.
+func (s *AppSettings) NormalizeListenRange() bool {
+	if s.ListenRemote && strings.TrimSpace(s.AccessToken) == "" {
+		s.ListenRemote = false
+		return true
+	}
+	return false
 }
 
 // SaveSettings saves settings to YAML file
 func SaveSettings(settings *AppSettings) error {
+	return saveSettingsToFile(settingsFilePath, settings)
+}
+
+// saveSettingsToFile marshals and writes settings to a specific path.
+// It is separated so fillMissingSettings can target the file being upgraded.
+func saveSettingsToFile(path string, settings *AppSettings) error {
 	// Create settings directory if it doesn't exist
-	if err := os.MkdirAll(filepath.Dir(settingsPath), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
 
@@ -77,7 +141,7 @@ func SaveSettings(settings *AppSettings) error {
 	}
 
 	// Write to file
-	return os.WriteFile(settingsPath, data, 0644)
+	return os.WriteFile(path, data, 0644)
 }
 
 // UpdateSettings updates specific fields in the settings
@@ -113,6 +177,17 @@ func UpdateSettings(updates *ReqUpdateSettings) error {
 	}
 	if updates.ServerChanSendKey != nil {
 		settings.ServerChanSendKey = *updates.ServerChanSendKey
+	}
+	if updates.ListenRemote != nil {
+		settings.ListenRemote = *updates.ListenRemote
+	}
+	if updates.AccessToken != nil {
+		settings.AccessToken = *updates.AccessToken
+	}
+
+	// Guard against enabling LAN mode without a token via the UI.
+	if settings.ListenRemote && strings.TrimSpace(settings.AccessToken) == "" {
+		return errors.New("开启局域网访问时必须设置访问令牌")
 	}
 
 	return SaveSettings(settings)

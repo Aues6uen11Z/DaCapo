@@ -242,11 +242,11 @@
           <q-tab-panel name="general">
             <div class="my-column tw-gap-4">
               <div
-                class="tw-grid tw-grid-cols-2 tw-gap-8 tw-place-items-center tw-w-full"
+                class="tw-grid tw-grid-cols-[180px_1fr] tw-items-center tw-gap-8 tw-w-full"
               >
                 <div class="tw-flex tw-items-center">
                   <q-icon name="g_translate" size="md" class="tw-mr-2" />
-                  <span class="tw-text-xl tw-font-bold">{{
+                  <span class="tw-text-base tw-font-bold">{{
                     t('settings.language')
                   }}</span>
                 </div>
@@ -261,11 +261,11 @@
               </div>
 
               <div
-                class="tw-grid tw-grid-cols-2 tw-gap-8 tw-place-items-center tw-w-full"
+                class="tw-grid tw-grid-cols-[180px_1fr] tw-items-center tw-gap-8 tw-w-full"
               >
                 <div class="tw-flex tw-items-center">
                   <q-icon name="article" size="md" class="tw-mr-2" />
-                  <span class="tw-text-xl tw-font-bold">{{
+                  <span class="tw-text-base tw-font-bold">{{
                     t('settings.log')
                   }}</span>
                 </div>
@@ -279,15 +279,82 @@
                 />
               </div>
 
+              <!-- Listen range & access token -->
+              <div
+                class="tw-grid tw-grid-cols-[180px_1fr] tw-items-center tw-gap-8 tw-w-full"
+              >
+                <div class="tw-flex tw-items-center">
+                  <q-icon name="wifi" size="md" class="tw-mr-2" />
+                  <span class="tw-text-base tw-font-bold">{{
+                    t('settings.listenRange')
+                  }}</span>
+                </div>
+                <q-toggle
+                  dense
+                  v-model="listenRemote"
+                  :label="listenRemote
+                    ? t('settings.listenLan')
+                    : t('settings.listenLocal')"
+                  class="tw-w-full"
+                />
+              </div>
+
+              <div
+                v-if="listenRemote"
+                class="tw-grid tw-grid-cols-[180px_1fr] tw-items-center tw-gap-8 tw-w-full"
+              >
+                <div class="tw-flex tw-items-center">
+                  <q-icon name="key" size="md" class="tw-mr-2" />
+                  <span class="tw-text-base tw-font-bold">{{
+                    t('settings.accessToken')
+                    }}</span>
+                  <q-btn flat dense icon="help" class="tw-ml-1">
+                    <q-tooltip>{{ t('settings.accessTokenHelp') }}</q-tooltip>
+                  </q-btn>
+                </div>
+                <div class="tw-w-full">
+                  <q-input
+                    dense
+                    outlined
+                    :type="isTokenVisible ? 'text' : 'password'"
+                    v-model="accessToken"
+                    :placeholder="t('settings.accessTokenPlaceholder')"
+                    @blur="onAccessTokenBlur"
+                  >
+                    <template v-slot:prepend>
+                      <q-icon name="key" />
+                    </template>
+                    <template v-slot:append>
+                      <q-icon
+                        :name="
+                          isTokenVisible ? 'visibility' : 'visibility_off'
+                        "
+                        class="cursor-pointer"
+                        @click="isTokenVisible = !isTokenVisible"
+                      />
+                    </template>
+                  </q-input>
+                </div>
+              </div>
+
               <!-- Notification Settings -->
               <div
-                class="tw-grid tw-grid-cols-2 tw-gap-8 tw-place-items-center tw-w-full"
+                class="tw-grid tw-grid-cols-[180px_1fr] tw-items-center tw-gap-8 tw-w-full"
               >
                 <div class="tw-flex tw-items-center">
                   <q-icon name="notifications" size="md" class="tw-mr-2" />
-                  <span class="tw-text-xl tw-font-bold">{{
+                  <span class="tw-text-base tw-font-bold">{{
                     t('settings.notification')
                   }}</span>
+                  <q-btn
+                    flat
+                    dense
+                    icon="help"
+                    class="tw-ml-1"
+                    @click="openServerChanHelp"
+                  >
+                    <q-tooltip>{{ t('settings.serverChanHelp') }}</q-tooltip>
+                  </q-btn>
                 </div>
                 <q-input
                   dense
@@ -306,9 +373,6 @@
                       class="cursor-pointer"
                       @click="isPwdVisible = !isPwdVisible"
                     />
-                    <q-btn flat dense icon="help" @click="openServerChanHelp">
-                      <q-tooltip>{{ t('settings.serverChanHelp') }}</q-tooltip>
-                    </q-btn>
                   </template>
                 </q-input>
               </div>
@@ -704,6 +768,20 @@ const onServerChanSendKeyBlur = () => {
 };
 const openServerChanHelp = () => {
   window.open('https://sct.ftqq.com', '_blank');
+};
+
+// Listen range & access token
+const listenRemote = computed({
+  get: () => settingsStore.listenRemote,
+  set: (value) => settingsStore.setListenRemote(value),
+});
+
+const accessToken = ref(settingsStore.accessToken);
+const isTokenVisible = ref(false);
+const onAccessTokenBlur = () => {
+  if (accessToken.value !== settingsStore.accessToken) {
+    settingsStore.setAccessToken(accessToken.value);
+  }
 };
 
 const openLog = async () => {

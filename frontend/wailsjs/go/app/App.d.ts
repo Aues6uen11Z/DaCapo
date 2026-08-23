@@ -5,6 +5,8 @@ import {options} from '../models';
 
 export function DomReady(arg1:context.Context):Promise<void>;
 
+export function GetAccessToken():Promise<string>;
+
 export function GetVersion():Promise<string>;
 
 export function OnSecondInstanceLaunch(arg1:options.SecondInstanceData):Promise<void>;

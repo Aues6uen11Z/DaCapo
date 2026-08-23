@@ -17,7 +17,21 @@ import type {
 } from './request';
 
 const api = axios.create({
-  baseURL: 'http://localhost:48596/api',
+  baseURL: 'http://127.0.0.1:48596/api',
+});
+
+// Access token for LAN mode. Empty in local mode, so no credential is sent.
+let accessToken = '';
+
+export function setAccessToken(token: string) {
+  accessToken = token;
+}
+
+api.interceptors.request.use((config) => {
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
 });
 
 // Helper function for consistent error handling
@@ -121,7 +135,10 @@ function isUpdateMessage(data: unknown): data is UpdateMessage {
 // Unified WebSocket functions
 export function connectWebSocket(callback: (data: RspWSMessage) => void) {
   if (!ws || ws.readyState === WebSocket.CLOSED) {
-    ws = new WebSocket('ws://localhost:48596/api/ws');
+    const wsUrl = accessToken
+      ? `ws://127.0.0.1:48596/api/ws?token=${encodeURIComponent(accessToken)}`
+      : 'ws://127.0.0.1:48596/api/ws';
+    ws = new WebSocket(wsUrl);
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
 
@@ -255,6 +272,8 @@ export async function updateSettings(settings: {
   autoActionType?: string;
   maxBgConcurrent?: number;
   serverChanSendKey?: string;
+  listenRemote?: boolean;
+  accessToken?: string;
 }) {
   const response = await api.patch<RspApi>('/settings', settings);
   handleApiResponse(response);

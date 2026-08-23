@@ -29,6 +29,18 @@ func main() {
 		}
 	}
 
+	settings, err := model.LoadSettings()
+	if err != nil {
+		utils.Logger.Fatal("Failed to load settings")
+	}
+	if settings.NormalizeListenRange() {
+		if err := model.SaveSettings(settings); err != nil {
+			utils.Logger.Warn("Failed to save normalized settings:", err)
+		} else {
+			utils.Logger.Warn("Missing access token for LAN mode, fell back to local mode")
+		}
+	}
+
 	r := router.SetupRouter()
-	r.Run(":48596")
+	r.Run(settings.ListenAddr())
 }

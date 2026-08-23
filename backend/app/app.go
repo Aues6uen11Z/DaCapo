@@ -37,6 +37,17 @@ func (a *App) GetVersion() string {
 	return Version
 }
 
+// GetAccessToken returns the configured access token so the frontend can
+// attach it to API and WebSocket requests.
+func (a *App) GetAccessToken() string {
+	settings, err := model.LoadSettings()
+	if err != nil {
+		return ""
+	}
+	utils.Logger.Infof("GetAccessToken returning %q (listenRemote=%v)", settings.AccessToken, settings.ListenRemote)
+	return settings.AccessToken
+}
+
 // startup is called at application startup
 func (a *App) Startup(ctx context.Context) {
 	utils.Logger.Info("Application is starting up")

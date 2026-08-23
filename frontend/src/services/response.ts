@@ -97,6 +97,8 @@ export interface RspSettings {
   autoActionType: string;
   maxBgConcurrent: number;
   serverChanSendKey: string;
+  listenRemote: boolean;
+  accessToken: string;
 }
 
 // App update related interfaces

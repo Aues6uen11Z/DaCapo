@@ -6,6 +6,10 @@ export function DomReady(arg1) {
   return window['go']['app']['App']['DomReady'](arg1);
 }
 
+export function GetAccessToken() {
+  return window['go']['app']['App']['GetAccessToken']();
+}
+
 export function GetVersion() {
   return window['go']['app']['App']['GetVersion']();
 }

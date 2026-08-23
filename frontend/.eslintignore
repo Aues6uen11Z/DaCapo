@@ -1,4 +1,5 @@
 /dist
+/wailsjs
 /src-capacitor
 /src-cordova
 /.quasar

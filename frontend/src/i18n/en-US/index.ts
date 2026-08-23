@@ -100,6 +100,13 @@ export default {
     relativePath: 'Relative to repository root',
     create: 'Create',
     manage: 'Manage',
+    listenRange: 'Listen Range',
+    listenLocal: 'Local only',
+    listenLan: 'LAN',
+    accessToken: 'Access Token',
+    accessTokenPlaceholder: 'Required in LAN mode',
+    accessTokenHelp:
+      'With LAN enabled, any device holding this token can fully control this machine. Keep it safe.',
     selectAll: 'Select all',
     runOnStartup: 'Run on startup',
     maxConcurrent: 'Max background concurrent(0-unlimited)',

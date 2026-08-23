@@ -1,0 +1,80 @@
+package model
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestListenRemoteFalseBindsLoopback(t *testing.T) {
+	s := &AppSettings{ListenRemote: false}
+	if got := s.ListenAddr(); got != "127.0.0.1:48596" {
+		t.Fatalf("got %q, want 127.0.0.1:48596", got)
+	}
+}
+
+func TestListenRemoteTrueBindsAllInterfaces(t *testing.T) {
+	s := &AppSettings{ListenRemote: true}
+	if got := s.ListenAddr(); got != "0.0.0.0:48596" {
+		t.Fatalf("got %q, want 0.0.0.0:48596", got)
+	}
+}
+
+func TestNormalizeListenRangeFallsBackToLocalWithoutToken(t *testing.T) {
+	s := &AppSettings{ListenRemote: true, AccessToken: ""}
+	if !s.NormalizeListenRange() {
+		t.Fatal("expected a normalization change when token is missing")
+	}
+	if s.ListenRemote {
+		t.Fatal("expected ListenRemote to fall back to false")
+	}
+}
+
+func TestNormalizeListenRangeKeepsRemoteWithToken(t *testing.T) {
+	s := &AppSettings{ListenRemote: true, AccessToken: "secret"}
+	if s.NormalizeListenRange() {
+		t.Fatal("expected no normalization change when token is set")
+	}
+	if !s.ListenRemote {
+		t.Fatal("expected ListenRemote to stay true")
+	}
+}
+
+func TestNormalizeListenRangeKeepsLocalWithoutToken(t *testing.T) {
+	s := &AppSettings{ListenRemote: false, AccessToken: ""}
+	if s.NormalizeListenRange() {
+		t.Fatal("expected no normalization change for local mode")
+	}
+}
+
+func TestLoadSettingsFillsMissingNewKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.yml")
+	if err := os.WriteFile(path, []byte("language: zh-CN\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, err := loadSettingsFromFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.ListenRemote != false {
+		t.Fatalf("listen_remote not filled, got %v", settings.ListenRemote)
+	}
+	if settings.AccessToken != "" {
+		t.Fatalf("access_token not filled, got %q", settings.AccessToken)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "listen_remote") {
+		t.Fatalf("settings file missing listen_remote: %s", text)
+	}
+	if !strings.Contains(text, "access_token") {
+		t.Fatalf("settings file missing access_token: %s", text)
+	}
+}

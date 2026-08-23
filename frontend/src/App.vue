@@ -22,8 +22,9 @@ import {
 } from './stores/global-store';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
-import { updateRepo } from './services/api';
+import { updateRepo, setAccessToken } from './services/api';
 import AppUpdateDialog from './components/AppUpdateDialog.vue';
+import { GetAccessToken } from 'app/wailsjs/go/app/App';
 
 const istStore = useIstStore();
 const taskStore = useSchedulerStore();
@@ -93,8 +94,17 @@ let unsubscribe: (() => void) | null = null;
 
 onMounted(async () => {
   try {
+    // Attach configured access token before any API call. Guard against the
+    // binding failing so settings can still load in local (token-less) mode.
+    try {
+      const token = await GetAccessToken();
+      setAccessToken(token);
+    } catch (tokenErr) {
+      console.error('Failed to get access token:', tokenErr);
+    }
+
     // Load settings
-    settingsStore.loadSettings(i18n, $q);
+    await settingsStore.loadSettings(i18n, $q);
 
     // Initialize WebSocket connections first to ensure we capture initial state
     await settingsStore.initializeWebSocket();

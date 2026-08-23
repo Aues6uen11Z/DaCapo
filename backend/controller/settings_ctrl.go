@@ -29,6 +29,8 @@ func GetSettings(c *gin.Context) {
 		AutoActionType:    settings.AutoActionType,
 		MaxBgConcurrent:   settings.MaxBgConcurrent,
 		ServerChanSendKey: settings.ServerChanSendKey,
+		ListenRemote:      settings.ListenRemote,
+		AccessToken:       settings.AccessToken,
 	}
 
 	c.JSON(http.StatusOK, response)

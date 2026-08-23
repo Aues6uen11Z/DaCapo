@@ -24,10 +24,10 @@ src/
 
 三条通道（详见 [architecture.md](../architecture.md)）：
 
-- **HTTP**：`services/api.ts` 里 axios 实例，`baseURL = http://localhost:48596/api`。
+- **HTTP**：`services/api.ts` 里 axios 实例，`baseURL = http://127.0.0.1:48596/api`。
   统一用 `handleApiResponse` 校验：`response.data.code !== 0` 即抛错（`detail` 为信息）。
   请求/响应类型分别在 `request.ts` / `response.ts`。
-- **WebSocket**：`api.ts` 维护**单条** `ws` 连接（`ws://localhost:48596/api/ws`）。
+- **WebSocket**：`api.ts` 维护**单条** `ws` 连接（`ws://127.0.0.1:48596/api/ws`）。
   收到的消息分两路：调度类（`state`/`queue`/`log`）分发给 `wsCallbacks`；
   应用更新类（`update_*`/`restart`/`upgrade`）按 `type` 分发给 `updateCallbacks`。
   `ws.onclose` 后 **5 秒**重连并保留回调。

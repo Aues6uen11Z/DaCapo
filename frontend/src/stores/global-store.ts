@@ -411,6 +411,8 @@ export const useSettingsStore = defineStore('settings', {
     autoActionType: 'none', // 'none' | 'close_app' | 'hibernate' | 'shutdown'
     maxBgConcurrent: 0,
     serverChanSendKey: '',
+    listenRemote: false,
+    accessToken: '',
     appUpdateStatus: 'unknown' as
       | 'unknown'
       | 'available'
@@ -480,6 +482,14 @@ export const useSettingsStore = defineStore('settings', {
       this.serverChanSendKey = value;
       await this.saveSettings();
     },
+    async setListenRemote(value: boolean) {
+      this.listenRemote = value;
+      await this.saveSettings();
+    },
+    async setAccessToken(value: string) {
+      this.accessToken = value;
+      await this.saveSettings();
+    },
     async loadSettings(i18n: Composer, quasar: QVueGlobals) {
       try {
         const settings = await fetchSettings();
@@ -511,6 +521,8 @@ export const useSettingsStore = defineStore('settings', {
         this.autoActionType = settings.autoActionType || 'none';
         this.maxBgConcurrent = settings.maxBgConcurrent ?? 0;
         this.serverChanSendKey = settings.serverChanSendKey || '';
+        this.listenRemote = settings.listenRemote ?? false;
+        this.accessToken = settings.accessToken || '';
         // Validate settings
         const validTriggers = ['scheduler_end', 'scheduled'];
         const validTypes = ['none', 'close_app', 'hibernate', 'shutdown'];
@@ -669,6 +681,8 @@ export const useSettingsStore = defineStore('settings', {
           autoActionType: this.autoActionType,
           maxBgConcurrent: this.maxBgConcurrent,
           serverChanSendKey: this.serverChanSendKey,
+          listenRemote: this.listenRemote,
+          accessToken: this.accessToken,
         });
       } catch (error) {
         console.error('Failed to save settings:', error);

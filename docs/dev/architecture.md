@@ -26,8 +26,8 @@
 
 前端同时通过两条通道与后端通信：
 
-- **HTTP**：axios 请求 `http://localhost:48596/api/*`（见 `frontend/src/services/`）。
-- **WebSocket**：连接 `ws://localhost:48596/api/ws`，接收实时状态/队列/日志推送。
+- **HTTP**：axios 请求 `http://127.0.0.1:48596/api/*`（见 `frontend/src/services/`）。
+- **WebSocket**：连接 `ws://127.0.0.1:48596/api/ws`，接收实时状态/队列/日志推送。
 
 > 注意：Wails 绑定（`backend/app`）目前主要用于版本查询和生命周期回调，
 > 业务交互基本走 Gin HTTP + WS，而非 Wails 的方法绑定。
@@ -81,7 +81,7 @@ controller 通过 `controller.Services`（即该单例）或直接 `service.GetS
 
 ## WebSocket 实时通信
 
-- 连接：前端 `new WebSocket("ws://localhost:48596/api/ws")`；
+- 连接：前端 `new WebSocket("ws://127.0.0.1:48596/api/ws")`；
   后端 `WebSocketService.HandleConnection` 把连接注册进 `utils.WSManager`（单例）。
 - 广播：service 调 `wsService.BroadcastState/Queue/Log` → `WSManager.BroadcastJSON` → 遍历所有连接 `WriteJSON`。
 - 消息 `type` 字段取值：
