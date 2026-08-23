@@ -82,16 +82,24 @@ func (c *UpdateSource) GetSignature() ([64]byte, error) {
 // LatestVersion implements the Source.LatestVersion method
 // Gets the latest version information to determine if an update should be triggered
 func (c *UpdateSource) LatestVersion() (*selfupdate.Version, error) {
+	// Parse current version before any network call. A prerelease build (e.g. "-dev")
+	// is not a released version, so it must never trigger the auto-update flow.
+	currentVersion, err := semver.Parse(c.currentVersion)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse current version: %w", err)
+	}
+	if len(currentVersion.Pre) > 0 {
+		// Return an old timestamp so selfupdate treats it as up to date.
+		return &selfupdate.Version{
+			Number: currentVersion.String(),
+			Date:   time.Unix(0, 0).UTC(),
+		}, nil
+	}
+
 	// Get remote version number
 	remoteVersion, err := c.getRemoteVersion()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get remote version: %w", err)
-	}
-
-	// Parse current version
-	currentVersion, err := semver.Parse(c.currentVersion)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse current version: %w", err)
 	}
 
 	// Create version information, using version string and constructing a pseudo timestamp
