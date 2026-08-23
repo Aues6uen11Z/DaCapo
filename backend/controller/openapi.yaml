@@ -1,0 +1,597 @@
+openapi: 3.0.3
+info:
+  title: DaCapo HTTP API
+  description: >
+    HTTP and WebSocket API exposed by the DaCapo desktop backend. Business routes
+    live under /api (see backend/router/router.go). Every route except
+    /api/openapi.json requires an Authorization: Bearer <token> header when the
+    backend runs in LAN mode with an access token set; local mode uses an empty
+    token and needs no credential. Browser WebSocket clients cannot set a custom
+    header, so the token is passed as the ?token= query parameter instead.
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:48596
+    description: Local backend; LAN mode uses the host's LAN IP with the same port
+tags:
+  - name: instance
+  - name: template
+  - name: scheduler
+  - name: settings
+  - name: updater
+  - name: app
+  - name: ws
+  - name: meta
+security:
+  - bearerAuth: []
+paths:
+  /api/openapi.json:
+    get:
+      tags: [meta]
+      summary: Return this OpenAPI contract (unauthenticated, for AI agent / client introspection)
+      responses:
+        "200":
+          description: OpenAPI 3.0 JSON document
+  /api/instance:
+    get:
+      tags: [instance]
+      summary: List all instances (template name, ready state, layout, translation)
+      responses:
+        "200":
+          description: List of instances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RspGetInstance"
+  /api/instance/local:
+    post:
+      tags: [instance]
+      summary: Create an instance from a local disk template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqFromLocal"
+      responses:
+        "200":
+          description: Creation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/instance/template:
+    post:
+      tags: [instance]
+      summary: Create an instance from an existing template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqFromTemplate"
+      responses:
+        "200":
+          description: Creation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/instance/remote:
+    post:
+      tags: [instance]
+      summary: Clone a remote git repository and create an instance from it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqFromRemote"
+      responses:
+        "200":
+          description: Creation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/instance/{instance_name}:
+    parameters:
+      - $ref: "#/components/parameters/InstanceName"
+    get:
+      tags: [instance]
+      summary: Get a single instance (template name, ready state, layout, translation)
+      responses:
+        "200":
+          description: Instance details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RspGetInstance"
+    patch:
+      tags: [instance]
+      summary: Update one field of an instance (menu/task/group/item/value)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqUpdateInstance"
+      responses:
+        "200":
+          description: Update result; returns translation when updating the language field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+    delete:
+      tags: [instance]
+      summary: Delete an instance
+      responses:
+        "200":
+          description: Delete result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/instance/order:
+    patch:
+      tags: [instance]
+      summary: Reorder instances
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqUpdateOrder"
+      responses:
+        "200":
+          description: Reorder result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/template:
+    get:
+      tags: [template]
+      summary: List all template names
+      responses:
+        "200":
+          description: Template list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RspGetTemplate"
+  /api/template/{template_name}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateName"
+    delete:
+      tags: [template]
+      summary: Delete a template
+      responses:
+        "200":
+          description: Delete result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/scheduler/state:
+    patch:
+      tags: [scheduler]
+      summary: Start or stop the scheduler (all instances or a single one)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqSchedulerState"
+      responses:
+        "200":
+          description: Scheduler state change result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/scheduler/queue:
+    patch:
+      tags: [scheduler]
+      summary: Update the homepage task queue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqUpdateQueue"
+      responses:
+        "200":
+          description: Update result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/scheduler/queue/{instance_name}:
+    parameters:
+      - $ref: "#/components/parameters/InstanceName"
+    get:
+      tags: [scheduler]
+      summary: Broadcast and return the task queue for one instance (live updates go over WebSocket)
+      responses:
+        "200":
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/scheduler/cron:
+    post:
+      tags: [scheduler]
+      summary: Set the scheduler cron expression
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqSchedulerCron"
+      responses:
+        "200":
+          description: Set result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/updater/{instance_name}:
+    parameters:
+      - $ref: "#/components/parameters/InstanceName"
+    get:
+      tags: [updater]
+      summary: Trigger a repository pull and Python environment update for an instance
+      responses:
+        "200":
+          description: Update result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RspUpdateRepo"
+  /api/app/check-update:
+    post:
+      tags: [app]
+      summary: Check for and trigger an application self-update
+      parameters:
+        - name: manual
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: Manual update request (auto-confirms the upgrade)
+      responses:
+        "200":
+          description: Update started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/settings:
+    get:
+      tags: [settings]
+      summary: Read global settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RspSettings"
+    patch:
+      tags: [settings]
+      summary: Update global settings (only the supplied fields are changed)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReqUpdateSettings"
+      responses:
+        "200":
+          description: Update result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /api/ws:
+    get:
+      tags: [ws]
+      summary: WebSocket entry point (real-time state, queue, log and update messages)
+      description: |
+        Upgrades to a WebSocket connection. Immediately after the handshake the
+        server sends an initial snapshot: the queue and state for each instance,
+        plus the scheduler-wide state (with an empty instance_name). Subsequent
+        message types are defined by RspTaskQueue / RspSchedulerState /
+        RspLogMessage / RspFileChange / RspUpdateMessage in components/schemas.
+        In LAN mode append ?token=<token>.
+      responses:
+        "101":
+          description: Switching Protocols
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: LAN mode access token; local mode is unauthenticated. The frontend passes the token via ws?token=.
+  parameters:
+    InstanceName:
+      name: instance_name
+      in: path
+      required: true
+      schema:
+        type: string
+    TemplateName:
+      name: template_name
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    Status:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: Success
+        detail:
+          type: string
+          example: ""
+    ReqFromLocal:
+      type: object
+      required: [instance_name, template_name, template_path]
+      properties:
+        instance_name:
+          type: string
+        template_name:
+          type: string
+        template_path:
+          type: string
+          description: Template directory on disk containing template.yml/yaml/json
+    ReqFromTemplate:
+      type: object
+      required: [instance_name, template_name]
+      properties:
+        instance_name:
+          type: string
+        template_name:
+          type: string
+    ReqFromRemote:
+      type: object
+      required: [instance_name, template_name, url, local_path, template_rel_path]
+      properties:
+        instance_name:
+          type: string
+        template_name:
+          type: string
+        url:
+          type: string
+          description: Remote git repository URL
+        branch:
+          type: string
+        local_path:
+          type: string
+          description: Local checkout directory
+        template_rel_path:
+          type: string
+          description: Relative path of template.yml inside the repository
+    ReqUpdateInstance:
+      type: object
+      required: [menu, task, group, item, value]
+      properties:
+        menu:
+          type: string
+        task:
+          type: string
+        group:
+          type: string
+        item:
+          type: string
+        value:
+          description: Arbitrary JSON value (bool/number/string/object/array)
+    ReqUpdateOrder:
+      type: object
+      required: [names]
+      properties:
+        names:
+          type: array
+          items:
+            type: string
+    ReqUpdateQueue:
+      type: object
+      required: [queues]
+      properties:
+        queues:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TaskQueue"
+          description: Instance name -> task queue
+    ReqSchedulerState:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [start, stop]
+        instance_name:
+          type: string
+          description: Empty selects all instances; set to select a single instance
+    ReqSchedulerCron:
+      type: object
+      required: [cron_expr]
+      properties:
+        cron_expr:
+          type: string
+    ReqUpdateSettings:
+      type: object
+      description: Only the supplied fields are updated; booleans and integers must be given explicitly
+      properties:
+        language:
+          type: string
+        runOnStartup:
+          type: boolean
+        schedulerCron:
+          type: string
+        autoActionTrigger:
+          type: string
+        autoActionCron:
+          type: string
+        autoActionType:
+          type: string
+        maxBgConcurrent:
+          type: integer
+          description: Max concurrent background tasks; 0 means unlimited
+        serverChanSendKey:
+          type: string
+        listenRemote:
+          type: boolean
+          description: Enable LAN listening; accessToken must be set whenever listenRemote is true
+        accessToken:
+          type: string
+    RspGetInstance:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        detail:
+          type: string
+        working_template:
+          type: array
+          items:
+            type: string
+        ready:
+          type: object
+          additionalProperties:
+            type: boolean
+          description: Instance name -> ready state
+        layout:
+          description: Instance layout generated from the template (arbitrary JSON)
+        translation:
+          description: Instance translation (arbitrary JSON)
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          description: Parsing error reasons for broken templates/configs (only for affected instances)
+    RspGetTemplate:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        detail:
+          type: string
+        templates:
+          type: array
+          items:
+            type: string
+    RspUpdateRepo:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        detail:
+          type: string
+        is_updated:
+          type: boolean
+          description: True when a template change triggered a config re-parse
+    RspSettings:
+      type: object
+      properties:
+        language:
+          type: string
+        runOnStartup:
+          type: boolean
+        schedulerCron:
+          type: string
+        autoActionTrigger:
+          type: string
+        autoActionCron:
+          type: string
+        autoActionType:
+          type: string
+        maxBgConcurrent:
+          type: integer
+        serverChanSendKey:
+          type: string
+        listenRemote:
+          type: boolean
+        accessToken:
+          type: string
+    TaskQueue:
+      type: object
+      properties:
+        running:
+          type: string
+        waiting:
+          type: array
+          items:
+            type: string
+        stopped:
+          type: array
+          items:
+            type: string
+    RspTaskQueue:
+      type: object
+      properties:
+        type:
+          type: string
+          example: queue
+        instance_name:
+          type: string
+        queue:
+          $ref: "#/components/schemas/TaskQueue"
+    RspSchedulerState:
+      type: object
+      properties:
+        type:
+          type: string
+          example: state
+        instance_name:
+          type: string
+          description: Empty indicates the scheduler-wide state
+        state:
+          type: string
+          description: pending / running / updating / failed
+    RspLogMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          example: log
+        instance_name:
+          type: string
+        content:
+          type: string
+    RspFileChange:
+      type: object
+      properties:
+        type:
+          type: string
+          example: file_change
+        instance_name:
+          type: string
+        filename:
+          type: string
+        timestamp:
+          type: integer
+          format: int64
+    RspUpdateMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          example: update_progress
+        data:
+          description: Update-related payload (arbitrary JSON)
+        message:
+          type: string

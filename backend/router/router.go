@@ -124,5 +124,9 @@ func SetupRouter() *gin.Engine {
 		api.PATCH("/settings", controller.UpdateSettings)
 	}
 
+	// Expose the OpenAPI contract without auth so AI agents can discover the API
+	// from a running instance.
+	r.GET("/api/openapi.json", controller.GetOpenAPI)
+
 	return r
 }

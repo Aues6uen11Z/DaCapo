@@ -78,6 +78,7 @@ controller 通过 `controller.Services`（即该单例）或直接 `service.GetS
 | `/api/settings` | `GET`、`PATCH` | 全局设置 |
 | `/api/app/check-update` | `POST` | 应用自更新检查 |
 | `/api/ws` | `GET`（升级） | WebSocket 入口 |
+| `/api/openapi.json` | `GET` | OpenAPI 契约（放在鉴权组外，便于 agent 运行时自省） |
 
 ## WebSocket 实时通信
 

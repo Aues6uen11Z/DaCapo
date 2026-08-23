@@ -19,6 +19,7 @@
 | 实例更新：git pull / uv venv / 依赖安装 / 模板重解析 | [backend/updater.md](./backend/updater.md) |
 | `template.yaml` / `instance.json` 字段结构 | [config-schema.md](./config-schema.md) |
 | 前端结构、stores/services、与后端通信 | [frontend/overview.md](./frontend/overview.md) |
+| HTTP API：curl 速查、鉴权、WS 事件、OpenAPI 契约来源 | [api.md](./api.md) |
 
 ## 文档清单
 
@@ -33,6 +34,7 @@ docs/dev/
     updater.md           仓库拉取、Python 环境、依赖安装、模板重解析
   frontend/
     overview.md          目录结构、HTTP/WS/Wails 三通道、Pinia store、页面组件
+  api.md                 HTTP API：curl 示例、鉴权、WebSocket 事件、自省契约
 ```
 
 ## 约定
