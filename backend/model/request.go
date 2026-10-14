@@ -64,4 +64,5 @@ type ReqUpdateSettings struct {
 	ServerChanSendKey *string `json:"serverChanSendKey"`
 	ListenRemote      *bool   `json:"listenRemote"`
 	AccessToken       *string `json:"accessToken"`
+	AutoStart         *bool   `json:"autoStart"`
 }

@@ -274,6 +274,7 @@ export async function updateSettings(settings: {
   serverChanSendKey?: string;
   listenRemote?: boolean;
   accessToken?: string;
+  autoStart?: boolean;
 }) {
   const response = await api.patch<RspApi>('/settings', settings);
   handleApiResponse(response);

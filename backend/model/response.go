@@ -84,6 +84,7 @@ type RspSettings struct {
 	ServerChanSendKey string `json:"serverChanSendKey"`
 	ListenRemote      bool   `json:"listenRemote"`
 	AccessToken       string `json:"accessToken"`
+	AutoStart         bool   `json:"autoStart"`
 }
 
 // WebSocket message for app updates

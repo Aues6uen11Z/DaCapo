@@ -99,6 +99,7 @@ export interface RspSettings {
   serverChanSendKey: string;
   listenRemote: boolean;
   accessToken: string;
+  autoStart: boolean;
 }
 
 // App update related interfaces

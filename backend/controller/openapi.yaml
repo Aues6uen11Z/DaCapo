@@ -452,6 +452,9 @@ components:
           description: Enable LAN listening; accessToken must be set whenever listenRemote is true
         accessToken:
           type: string
+        autoStart:
+          type: boolean
+          description: Launch DaCapo automatically at user logon (per-user Windows registry Run entry)
     RspGetInstance:
       type: object
       properties:
@@ -527,6 +530,8 @@ components:
           type: boolean
         accessToken:
           type: string
+        autoStart:
+          type: boolean
     TaskQueue:
       type: object
       properties:

@@ -21,6 +21,7 @@ type AppSettings struct {
 	ServerChanSendKey string `yaml:"serverchan_sendkey"`
 	ListenRemote      bool   `yaml:"listen_remote"`
 	AccessToken       string `yaml:"access_token"`
+	AutoStart         bool   `yaml:"auto_start"`
 }
 
 var settingsFilePath = "settings.yml"
@@ -45,6 +46,7 @@ func loadSettingsFromFile(path string) (*AppSettings, error) {
 		ServerChanSendKey: "", // Default to empty (disabled)
 		ListenRemote:      false,
 		AccessToken:       "",
+		AutoStart:         false,
 	} // Create settings directory if it doesn't exist
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return settings, err
@@ -94,6 +96,10 @@ func fillMissingSettings(path string, data []byte, settings *AppSettings) error 
 	}
 	if _, ok := raw["access_token"]; !ok {
 		settings.AccessToken = ""
+		changed = true
+	}
+	if _, ok := raw["auto_start"]; !ok {
+		settings.AutoStart = false
 		changed = true
 	}
 	if changed {
@@ -184,11 +190,21 @@ func UpdateSettings(updates *ReqUpdateSettings) error {
 	if updates.AccessToken != nil {
 		settings.AccessToken = *updates.AccessToken
 	}
+	if updates.AutoStart != nil {
+		settings.AutoStart = *updates.AutoStart
+	}
 
 	// Guard against enabling LAN mode without a token via the UI.
 	if settings.ListenRemote && strings.TrimSpace(settings.AccessToken) == "" {
 		return errors.New("开启局域网访问时必须设置访问令牌")
 	}
 
+	if updates.AutoStart != nil {
+		// Apply the registry change immediately; startup re-runs this to
+		// self-heal a stale or missing entry.
+		if err := utils.SetAutoStart(settings.AutoStart); err != nil {
+			utils.Logger.Warn("Failed to update auto start entry:", err)
+		}
+	}
 	return SaveSettings(settings)
 }

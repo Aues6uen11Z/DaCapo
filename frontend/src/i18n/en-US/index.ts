@@ -109,6 +109,7 @@ export default {
       'With LAN enabled, any device holding this token can fully control this machine. Keep it safe.',
     selectAll: 'Select all',
     runOnStartup: 'Run on startup',
+      autoStart: 'Launch at login',
     maxConcurrent: 'Max background concurrent(0-unlimited)',
     schedulerEnd: 'On scheduler end',
     scheduled: 'Scheduled',

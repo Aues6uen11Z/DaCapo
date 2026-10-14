@@ -413,6 +413,7 @@ export const useSettingsStore = defineStore('settings', {
     serverChanSendKey: '',
     listenRemote: false,
     accessToken: '',
+    autoStart: false,
     appUpdateStatus: 'unknown' as
       | 'unknown'
       | 'available'
@@ -490,6 +491,10 @@ export const useSettingsStore = defineStore('settings', {
       this.accessToken = value;
       await this.saveSettings();
     },
+    async setAutoStart(value: boolean) {
+      this.autoStart = value;
+      await this.saveSettings();
+    },
     async loadSettings(i18n: Composer, quasar: QVueGlobals) {
       try {
         const settings = await fetchSettings();
@@ -523,6 +528,7 @@ export const useSettingsStore = defineStore('settings', {
         this.serverChanSendKey = settings.serverChanSendKey || '';
         this.listenRemote = settings.listenRemote ?? false;
         this.accessToken = settings.accessToken || '';
+        this.autoStart = settings.autoStart ?? false;
         // Validate settings
         const validTriggers = ['scheduler_end', 'scheduled'];
         const validTypes = ['none', 'close_app', 'hibernate', 'shutdown'];
@@ -683,6 +689,7 @@ export const useSettingsStore = defineStore('settings', {
           serverChanSendKey: this.serverChanSendKey,
           listenRemote: this.listenRemote,
           accessToken: this.accessToken,
+          autoStart: this.autoStart,
         });
       } catch (error) {
         console.error('Failed to save settings:', error);

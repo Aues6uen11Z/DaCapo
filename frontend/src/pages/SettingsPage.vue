@@ -202,6 +202,14 @@
                 />
               </div>
 
+              <div class="my-row tw-w-full tw-justify-between tw--mb-4">
+                <q-checkbox
+                  v-model="autoStart"
+                  :label="t('settings.autoStart')"
+                  class="tw-w-1/3"
+                />
+              </div>
+
               <div class="tw-w-full tw-h-2/5 tw-border">
                 <div
                   class="tw-flex tw-items-center tw-justify-end tw-px-2 tw-py-1 tw-border-b tw-bg-gray-50"
@@ -728,6 +736,10 @@ const handleAutoActionCronBlur = () => {
 const runOnStartup = computed({
   get: () => settingsStore.runOnStartup,
   set: (value) => settingsStore.setRunOnStartup(value),
+});
+const autoStart = computed({
+  get: () => settingsStore.autoStart,
+  set: (value) => settingsStore.setAutoStart(value),
 });
 
 const schedulerCron = ref(settingsStore.schedulerCron);

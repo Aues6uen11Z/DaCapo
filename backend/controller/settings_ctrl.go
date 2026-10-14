@@ -31,6 +31,7 @@ func GetSettings(c *gin.Context) {
 		ServerChanSendKey: settings.ServerChanSendKey,
 		ListenRemote:      settings.ListenRemote,
 		AccessToken:       settings.AccessToken,
+		AutoStart:         settings.AutoStart,
 	}
 
 	c.JSON(http.StatusOK, response)

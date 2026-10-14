@@ -107,6 +107,14 @@ func (a App) DomReady(ctx context.Context) {
 		utils.Logger.Error("Failed to load settings:", err)
 	}
 
+	// Re-register auto start so the Run entry always points at the current
+	// executable (self-heals after renames or reinstalls).
+	if settings.AutoStart {
+		if err := utils.SetAutoStart(true); err != nil {
+			utils.Logger.Warn("Failed to refresh auto start entry:", err)
+		}
+	}
+
 	var instances []model.InstanceInfo
 	if err := model.GetAllInstances(&instances); err != nil {
 		utils.Logger.Error("Failed to get all instances:", err)
