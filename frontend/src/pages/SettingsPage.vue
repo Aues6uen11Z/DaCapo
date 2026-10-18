@@ -679,7 +679,6 @@ const createInstance = async () => {
       }
     }
 
-    await istStore.loadInstance(instanceName.value);
     if (!templateOptions.value.includes(templateName.value)) {
       templateOptions.value.push(templateName.value);
     }

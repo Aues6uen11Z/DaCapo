@@ -92,5 +92,6 @@ controller 通过 `controller.Services`（即该单例）或直接 `service.GetS
 | `state` | 实例状态或全局调度器状态 | `BroadcastState(name, status)`；`name` 为空表示全局 |
 | `queue` | 实例任务队列（Running/Waiting/Stopped） | `BroadcastQueue(name)` |
 | `log` | 任务执行日志行 | `BroadcastLog(name, content)`（同时落盘） |
+| `instances_changed` | 实例集合变化，客户端应重载实例列表 | `broadcastInstancesChanged()`（实例创建/删除成功后） |
 
 前端收到后更新 Pinia store，由 Vue 响应式刷新界面；`ws.onclose` 后 5 秒重连并保留已注册的回调。

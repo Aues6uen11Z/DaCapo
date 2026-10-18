@@ -371,6 +371,11 @@ export const useSchedulerStore = defineStore('scheduler', {
               err,
             );
           });
+        } else if (data.type === 'instances_changed') {
+          // Instances were created or deleted externally (e.g. via the API); reload the list
+          this.loadInstance().catch((err) => {
+            console.error('Failed to reload instances after change:', err);
+          });
         }
       });
     },

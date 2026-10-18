@@ -79,7 +79,7 @@ export interface RspUpdateRepo {
 }
 
 export interface RspWSMessage {
-  type: 'queue' | 'log' | 'state' | 'file_change';
+  type: 'queue' | 'log' | 'state' | 'file_change' | 'instances_changed';
   instance_name: string;
   content?: string;
   queue?: TaskQueue;

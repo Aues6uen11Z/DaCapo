@@ -113,5 +113,6 @@ curl -X POST "http://127.0.0.1:48596/api/app/check-update?manual=true"
 | `log` | `RspLogMessage` | 实例执行日志（逐行） |
 | `file_change` | `RspFileChange` | 配置文件变更 |
 | `update_*` / `*restart*` / `*upgrade*` | `RspUpdateMessage` | 应用自更新相关消息 |
+| `instances_changed` | - | 实例集合变化（API 创建/删除实例后广播），客户端应重载实例列表 |
 
 完整 schema 见 `/api/openapi.json` 或 `backend/controller/openapi.yaml`。
