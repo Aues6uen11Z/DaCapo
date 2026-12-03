@@ -1,54 +1,66 @@
 # 前端概览
 
-> 相关文件：`frontend/src/services/api.ts`、`frontend/src/stores/global-store.ts`、`frontend/src/router/`、`frontend/src/boot/`、`frontend/quasar.config.ts`
+> 相关文件：`frontend/src/services/api.ts`、`frontend/src/store/useAppStore.ts`、`frontend/src/App.tsx`、`frontend/src/components/`、`frontend/src/index.css`、`frontend/src/types.ts`、`frontend/src/utils/theme.ts`、`frontend/vite.config.ts`
 
-Vue 3 + TypeScript + Quasar + Vite 的单页应用，构建产物内嵌进 Wails 桌面窗口。
-开发服务器 `http://localhost:33204`（`npm run dev`）。
+React 19 + TypeScript + Vite + Tailwind CSS 的单页应用，构建产物内嵌进 Wails 桌面窗口。
+开发服务器由 Wails v3 提供，默认 `http://127.0.0.1:9245`（`wails3 dev`）。
 
 ## 目录结构
 
 ```
 src/
-  pages/        路由页面
-  components/   可复用组件
-  stores/       Pinia store（global-store.ts）
+  components/   页面骨架、配置页、设置/更新弹窗、通用 UI 组件
+  i18n/         界面文案（zh-CN 默认 / en-US）
   services/     后端通信（api.ts / request.ts / response.ts）
-  router/       路由（index.ts / routes.ts）
-  boot/         Quasar 启动插件（axios.ts / i18n.ts）
-  i18n/         国际化（zh-CN 默认 / en-US）
-  css/          样式
-  wailsjs/      Wails 生成的 Go 绑定（app/wailsjs/go/app/App）
+  store/        Zustand 全局状态（useAppStore.ts）
+  utils/        cron、日志高亮、主题、className 工具
+  assets/       前端图片资源
+  App.tsx       应用外壳与页面切换
+  index.css     设计令牌、Tailwind 样式和动效
+  types.ts      前端业务类型
+bindings/      wails3 生成的类型安全绑定（frontend/bindings/）
 ```
 
 ## 与后端通信
 
 三条通道（详见 [architecture.md](../architecture.md)）：
 
-- **HTTP**：`services/api.ts` 里 axios 实例，`baseURL = http://127.0.0.1:48596/api`。
-  统一用 `handleApiResponse` 校验：`response.data.code !== 0` 即抛错（`detail` 为信息）。
-  请求/响应类型分别在 `request.ts` / `response.ts`。
-- **WebSocket**：`api.ts` 维护**单条** `ws` 连接（`ws://127.0.0.1:48596/api/ws`）。
-  收到的消息分两路：调度类（`state`/`queue`/`log`）分发给 `wsCallbacks`；
-  应用更新类（`update_*`/`restart`/`upgrade`）按 `type` 分发给 `updateCallbacks`。
-  `ws.onclose` 后 **5 秒**重连并保留回调。
-- **Wails 绑定**：`app/wailsjs/go/app/App`，用于 `GetVersion`、`SelectDir`/`SelectFile`、`OpenFileExplorer` 等原生能力。
+- **HTTP**：`services/api.ts` 的 axios 实例。生产环境默认请求
+  `http://127.0.0.1:48596/api`；浏览器开发验证可用 `VITE_API_BASE_URL=/api`
+  配合 Vite 代理。统一用 `handleApiResponse` 校验 `code`，非 0 时抛出 `detail`。
+- **WebSocket**：`api.ts` 维护单条连接 `ws://127.0.0.1:48596/api/ws`。
+  调度消息（`state`/`queue`/`log`/`file_change`/`instances_changed`）进入 Zustand；
+  更新消息（`update_*`/`restart`/`upgrade`）按 `type` 分发。断线后 5 秒重连并保留回调。
+- **Wails 绑定**：`frontend/bindings/dacapo/backend/app` 提供 `GetVersion`、`GetAccessToken`、
+  `SelectDir`/`SelectFile`、`OpenFileExplorer`；`@wailsio/runtime`
+  负责窗口最小化/最大化/隐藏；系统托盘由 Go 侧创建。
 
 ## 状态管理
 
-`stores/global-store.ts`（Pinia）是全局状态中枢，持有：
+`store/useAppStore.ts`（Zustand）是全局状态中枢，持有：
 
-- 设置镜像（`language`/`runOnStartup`/`schedulerCron`/`autoAction*`/`maxBgConcurrent`/`serverChanSendkey`），`saveSettings()` 回写后端。
-- 调度器与实例状态（由 WS `state`/`queue` 消息驱动）。
-- 应用更新状态机（`unknown`/`available`/`up-to-date`/`error`）+ 版本信息。
-- 关键 action：`initializeWebSocket`（建连 + 注册更新事件监听）、`checkForAppUpdates`、`setLanguage`。
+- 实例列表、模板列表、当前实例与各实例标签页；
+- 任务队列、运行状态、实时日志、更新状态、运行统计；
+- 设置镜像（语言、主题、启动运行、调度 cron、自动动作、并发、推送、
+  局域网/令牌、开机自启）；设置变更经短延迟后 PATCH 回后端；
+- 应用更新状态机（`unknown`/`available`/`up-to-date`/`error`）与更新弹窗阶段；
+- 关键 action：`boot`（初始化设置、实例和 WS）、`updateItem`、队列操作、
+  `createInstance`/`removeInstance`、`checkForAppUpdates`、主题与窗口控制。
 
 ## 页面与组件
 
-- `MainPage.vue` 主布局；`InstancePage`/`GeneralPage`/`UpdatePage`/`CustomPage` 是实例配置的标签页；
-  `HomePage`、`SettingsPage`、`WelcomePage`、`ErrorNotFound` 为其余路由。
-- 组件：`GroupCard`/`ItemLine`/`TaskItem` 渲染配置表单，`LogViewer` 展示实时日志，
-  `DirInput`/`FileInput` 调 Wails 选目录/文件，`AppUpdateDialog` 处理自更新交互。
+- `App.tsx` + `components/Chrome.tsx`：全窗口铺满、侧栏、实例导航、标题栏与调度器控制。\n  关闭按钮隐藏窗口到系统托盘；托盘菜单提供显示、设置、运行、停止和退出。
+- `components/OverviewPage.tsx`：全部实例总览与跨实例动态。
+- `components/HomePage.tsx`：运行概览、等待/终止队列、分栏日志控制台。
+- `components/ConfigPages.tsx`：通用、更新和任务配置页；`ItemLine` 按 `type`
+  渲染输入、选择、开关、目录、文件、优先级和 cron 控件。
+- `components/SettingsDialog.tsx`：实例创建/管理、全局设置、外观和关于。
+- `components/UpdateDialog.tsx`：自更新确认、进度和重启流程。
+- 目录/文件浏览按钮直接调用 Wails 原生选择器；日志目录按钮调用 `OpenFileExplorer`。
 
-## i18n
+## 视觉、主题与 i18n
 
-`zh-CN` 为默认语言。新增界面文案需同时更新 `zh-CN` 与 `en-US`，否则 fallback 到 key。
+- `index.css` 集中管理月白 / 深空两套中性色、表面层级、阴影与日志控制台令牌；棱彩渐变只用于运行刻盘、进度和少量选中状态，正文与数字使用无衬线字体，衬线字体仅保留给 Da Capo 字标。
+- 主页由运行刻盘、任务队列和深色日志控制台组成；视口宽度不超过 1100px 时隐藏日志来源列，保留时间、级别和正文。
+- 主题支持浅色、深色和跟随系统，选择保存在 `localStorage` 的 `dacapo-theme`；`utils/theme.ts` 使用 View Transitions 做圆形揭示，`App.tsx` 的 `MotionConfig` 与 CSS 同时尊重减少动态效果设置。
+- 新增界面文案需同时更新 `src/i18n/index.ts` 中的 `zhCN` 与 `enUS`。

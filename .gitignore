@@ -31,3 +31,6 @@ docs/superpowers/
 # vendor/
 
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Go
+
+.task
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe

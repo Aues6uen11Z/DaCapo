@@ -33,7 +33,7 @@ docs/dev/
     scheduler.md         Scheduler 单例、cron 注册、StartAll 编排、auto-action
     updater.md           仓库拉取、Python 环境、依赖安装、模板重解析
   frontend/
-    overview.md          目录结构、HTTP/WS/Wails 三通道、Pinia store、页面组件
+    overview.md          目录结构、HTTP/WS/Wails 三通道、Zustand store、页面组件
   api.md                 HTTP API：curl 示例、鉴权、WebSocket 事件、自省契约
 ```
 

@@ -65,22 +65,35 @@ jobs:
         shell: bash
         run: |
           sed -i "s/const Version = \".*\"/const Version = \"${{ env.VERSION }}\"/" backend/app/app.go
-          sed -i "s/\"productVersion\": \".*\"/\"productVersion\": \"${{ env.VERSION }}\"/" wails.json
+          sed -i "s/version: \".*\"/version: \"${{ env.VERSION }}\"/" build/config.yml
+          sed -i "s/\"ProductVersion\": \".*\"/\"ProductVersion\": \"${{ env.VERSION }}\"/" build/windows/info.json
+          sed -i "s/\"FileVersion\": \".*\"/\"FileVersion\": \"${{ env.VERSION }}\"/" build/windows/info.json
 
           echo "Updated version to ${{ env.VERSION }} in files:"
           grep "const Version" backend/app/app.go
-          grep "productVersion" wails.json
+          grep "version:" build/config.yml
+          grep "ProductVersion" build/windows/info.json
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.11"
+
+      - name: Install Wails v3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
       - name: Build Wails app
-        uses: dAppServer/wails-build-action@main
-        with:
-          build-name: "DaCapo.exe"
-          build-platform: ${{ matrix.build.platform }}
-          wails-version: v2.14.0
-          go-version: 1.27
-          node-version: 22.11
-          nsis: true
-          package: false
+        run: wails3 build
+
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
+      - name: Package installer
+        run: wails3 package
 
       - name: Prepare release
         shell: bash

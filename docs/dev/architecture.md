@@ -6,15 +6,15 @@
 
 | 层 | 技术 |
 | --- | --- |
-| 桌面框架 | Wails v2（Go 后端 + 内嵌 web 前端） |
-| 后端语言 | Go 1.23 |
+| 桌面框架 | Wails v3.1（Go 后端 + 内嵌 web 前端） |
+| 后端语言 | Go 1.26 |
 | Web 框架 | Gin，监听 `:48596` |
 | 数据库 | SQLite，经 `gormlite` + GORM |
 | 定时任务 | `robfig/cron/v3` |
 | WebSocket | `gorilla/websocket` |
 | 自更新 | `fynelabs/selfupdate` |
-| 前端 | Vue 3 + TypeScript + Quasar + Vite |
-| 状态管理 | Pinia |
+| 前端 | React 19 + TypeScript + Vite + Tailwind CSS |
+| 状态管理 | Zustand |
 
 ## 进程结构
 
@@ -22,7 +22,7 @@
 
 1. `model.InitDB()` — 初始化 SQLite/GORM。
 2. `router.SetupRouter()` — 启动 Gin 服务（`go r.Run(":48596")`，后台 goroutine）。
-3. `wails.Run(...)` — 阻塞，创建桌面窗口并内嵌 `frontend/dist`。
+3. `application.New(...).Run()` — 创建主窗口、托盘并阻塞运行，内嵌 `frontend/dist`。
 
 前端同时通过两条通道与后端通信：
 
@@ -39,7 +39,7 @@ controller/  HTTP 处理器，薄层，解析请求并调用 service
 service/     业务逻辑
 model/       GORM 模型 + 数据库访问；全局 scheduler 单例
 router/      路由注册 + Gin 中间件（CORS、日志、recovery）
-app/         Wails 绑定与生命周期回调（Startup/DomReady/Shutdown）
+app/         Wails ServiceStartup/ServiceShutdown、DomReady 与原生绑定
 utils/       日志(zap)、WSManager、版本、自更新、symlink 等工具
 ```
 
@@ -94,4 +94,4 @@ controller 通过 `controller.Services`（即该单例）或直接 `service.GetS
 | `log` | 任务执行日志行 | `BroadcastLog(name, content)`（同时落盘） |
 | `instances_changed` | 实例集合变化，客户端应重载实例列表 | `broadcastInstancesChanged()`（实例创建/删除成功后） |
 
-前端收到后更新 Pinia store，由 Vue 响应式刷新界面；`ws.onclose` 后 5 秒重连并保留已注册的回调。
+前端收到后更新 Zustand store，由 React 订阅刷新界面；`ws.onclose` 后 5 秒重连并保留已注册的回调。\n前端 Wails binding 由 `wails3 generate bindings` 输出到 `frontend/bindings/`，窗口运行时使用 `@wailsio/runtime`。

@@ -1,41 +1,21 @@
-# DaCapo (dacapo)
+# DaCapo Frontend
 
-DaCapo frontend
+React 19 + TypeScript + Vite + Tailwind CSS frontend for the Wails desktop app.
 
-## Install the dependencies
+## Development
+
 ```bash
-yarn
-# or
 npm install
+npm run dev
 ```
 
-### Start the app in development mode (hot-code reloading, error reporting, etc.)
+Wails expects the dev server at `http://127.0.0.1:9245`.
+
+## Validation
+
 ```bash
-quasar dev
+npm run typecheck
+npm run build
 ```
 
-
-### Lint the files
-```bash
-yarn lint
-# or
-npm run lint
-```
-
-
-### Format the files
-```bash
-yarn format
-# or
-npm run format
-```
-
-
-
-### Build the app for production
-```bash
-quasar build
-```
-
-### Customize the configuration
-See [Configuring quasar.config.js](https://v2.quasar.dev/quasar-cli-vite/quasar-config-js).
+`npm run build` writes `dist/`, which is embedded by Wails v3 into `build/bin/DaCapo.exe`.

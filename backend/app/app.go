@@ -7,54 +7,33 @@ import (
 	"dacapo/backend/service"
 	"dacapo/backend/utils"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
 	"github.com/robfig/cron/v3"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Define version constant
 // This is a placeholder. The actual version is set during CI/CD build.
 const Version = "0.0.0-dev"
 
-// var wailsContext *context.Context
-
-// App struct
-type App struct {
-	ctx context.Context
-}
+// App is the Wails service exposed to the frontend.
+type App struct{}
 
 // NewApp creates a new App application struct
 func NewApp() *App {
 	return &App{}
 }
 
-// GetVersion returns the application version number
-func (a *App) GetVersion() string {
-	return Version
+func (a *App) ServiceName() string {
+	return "App"
 }
 
-// GetAccessToken returns the configured access token so the frontend can
-// attach it to API and WebSocket requests.
-func (a *App) GetAccessToken() string {
-	settings, err := model.LoadSettings()
-	if err != nil {
-		return ""
-	}
-	utils.Logger.Infof("GetAccessToken returning %q (listenRemote=%v)", settings.AccessToken, settings.ListenRemote)
-	return settings.AccessToken
-}
-
-// startup is called at application startup
-func (a *App) Startup(ctx context.Context) {
+// ServiceStartup is called before the application starts running.
+func (a *App) ServiceStartup(_ context.Context, _ application.ServiceOptions) error {
 	utils.Logger.Info("Application is starting up")
-	a.ctx = ctx
-
 	utils.SetAppVersion(Version)
-	utils.SetAppContext(ctx)
 
 	// Wake up the screen on startup
 	if err := utils.WakeScreen(); err != nil {
@@ -80,28 +59,58 @@ func (a *App) Startup(ctx context.Context) {
 	// Check if the old executable file exists and delete it
 	oldFilePath := ".DaCapo.exe.old"
 	if _, err := os.Stat(oldFilePath); err == nil {
-		err := os.Remove(oldFilePath)
-		if err != nil {
+		if err := os.Remove(oldFilePath); err != nil {
 			utils.Logger.Errorf("Failed to delete old executable file: %v", err)
-			return
+		} else {
+			utils.Logger.Infof("Deleted old executable file: %s", oldFilePath)
 		}
-		utils.Logger.Infof("Deleted old executable file: %s", oldFilePath)
 	}
+	return nil
 }
 
-// OnSecondInstanceLaunch handles when a second instance of the app is launched
-func (a *App) OnSecondInstanceLaunch(secondInstanceData options.SecondInstanceData) {
-	secondInstanceArgs := secondInstanceData.Args
+// ServiceShutdown stops background work before the process exits.
+func (a *App) ServiceShutdown() error {
+	service.GetServiceManager().SchedulerService().StopAll()
 
-	utils.Logger.Infoln("User opened second instance from", secondInstanceData.WorkingDirectory)
-	runtime.WindowUnminimise(a.ctx)
-	runtime.Show(a.ctx)
-	go runtime.EventsEmit(a.ctx, "launchArgs", secondInstanceArgs)
+	fileWatcher := controller.GetFileWatcher()
+	if fileWatcher != nil && fileWatcher.IsRunning() {
+		fileWatcher.Stop()
+	}
+
+	service.GetInstanceLogService().CloseAll()
+	model.CloseDB()
+	return nil
 }
 
-// domReady is called after front-end resources have been loaded
-func (a App) DomReady(ctx context.Context) {
-	// Load settings from settings file
+// GetVersion returns the application version number
+func (a *App) GetVersion() string {
+	return Version
+}
+
+// GetAccessToken returns the configured access token so the frontend can
+// attach it to API and WebSocket requests.
+func (a *App) GetAccessToken() string {
+	settings, err := model.LoadSettings()
+	if err != nil {
+		return ""
+	}
+	utils.Logger.Infof("GetAccessToken loaded (listenRemote=%v)", settings.ListenRemote)
+	return settings.AccessToken
+}
+
+// OnSecondInstanceLaunch handles when a second instance of the app is launched.
+func (a *App) OnSecondInstanceLaunch(secondInstanceData application.SecondInstanceData) {
+	utils.Logger.Infoln("User opened second instance from", secondInstanceData.WorkingDir)
+
+	if window, ok := application.Get().Window.GetByName("main"); ok {
+		window.Restore()
+		window.Show().Focus()
+	}
+	application.Get().Event.Emit("launchArgs", secondInstanceData.Args)
+}
+
+// DomReady is called after the frontend runtime has loaded.
+func (a *App) DomReady() {
 	settings, err := model.LoadSettings()
 	if err != nil {
 		utils.Logger.Error("Failed to load settings:", err)
@@ -139,13 +148,11 @@ func (a App) DomReady(ctx context.Context) {
 
 	time.Sleep(3 * time.Second)
 	scheduler := model.GetScheduler()
-	// Handle runOnStartup setting
 	if settings.RunOnStartup {
 		utils.Logger.Info("Run on startup is enabled, starting scheduler")
 		scheduler.AutoClose = true
 		go service.GetServiceManager().SchedulerService().StartAll()
 	} else if settings.SchedulerCron != "" {
-		// If runOnStartup is false but schedulerCron is set, use cron scheduling
 		scheduler.CronExpr = settings.SchedulerCron
 		entryID, err := c.AddFunc(scheduler.CronExpr, func() {
 			scheduler.AutoClose = true
@@ -160,7 +167,6 @@ func (a App) DomReady(ctx context.Context) {
 		}
 	}
 
-	// Auto close
 	var closeFunc func()
 	switch settings.AutoActionType {
 	case "close_app":
@@ -191,54 +197,33 @@ func (a App) DomReady(ctx context.Context) {
 	c.Start()
 }
 
-// beforeClose is called when the application is about to quit,
-// either by clicking the window close button or calling runtime.Quit.
-// Returning true will cause the application to continue, false will continue shutdown as normal.
-func (a *App) BeforeClose(ctx context.Context) (prevent bool) {
-	service.GetServiceManager().SchedulerService().StopAll()
-
-	// Stop file watcher
-	fileWatcher := controller.GetFileWatcher()
-	if fileWatcher != nil && fileWatcher.IsRunning() {
-		fileWatcher.Stop()
-	}
-
-	// Close instance log files
-	service.GetInstanceLogService().CloseAll()
-
-	model.CloseDB()
-	return false
-}
-
-// shutdown is called at application termination
-func (a *App) Shutdown(ctx context.Context) {
-	// Perform your teardown here
-}
-
-// SelectDir opens a directory selection dialog and returns the selected path
+// SelectDir opens a directory selection dialog and returns the selected path.
 func (a *App) SelectDir() string {
-	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		CanCreateDirectories: true,
-	})
+	path, err := application.Get().Dialog.OpenFile().
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		SetTitle("Select Directory").
+		PromptForSingleSelection()
 	if err != nil {
 		utils.Logger.Error(err.Error())
 	}
 	return path
 }
 
-// SelectFile opens a file selection dialog and returns the selected path
+// SelectFile opens a file selection dialog and returns the selected path.
 func (a *App) SelectFile() string {
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		CanCreateDirectories: true,
-	})
+	path, err := application.Get().Dialog.OpenFile().
+		CanChooseDirectories(false).
+		CanChooseFiles(true).
+		SetTitle("Select File").
+		PromptForSingleSelection()
 	if err != nil {
 		utils.Logger.Error(err.Error())
 	}
 	return path
 }
 
-// OpenFileExplorer opens the file explorer at the specified directory path
-// If logPath is empty, opens the instance log directory (logs/instanceName)
+// OpenFileExplorer opens the file explorer at the specified directory.
 func (a *App) OpenFileExplorer(workDir, logPath, instanceName string) {
 	var absPath string
 	if logPath == "" {
@@ -249,9 +234,7 @@ func (a *App) OpenFileExplorer(workDir, logPath, instanceName string) {
 		absPath = filepath.Join(workDir, logPath)
 	}
 
-	cmd := exec.Command("explorer.exe", absPath)
-	err := cmd.Start()
-	if err != nil {
+	if err := application.Get().Env.OpenFileManager(absPath, false); err != nil {
 		utils.Logger.Errorf("Failed to open explorer: %v", err)
 	}
 }

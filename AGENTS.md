@@ -1,29 +1,29 @@
 # 仓库指南
 
-DaCapo 是 Wails v2 桌面应用：Go 后端（Gin，端口 `:48596`）+ Vue 3 / Quasar 前端。
+DaCapo 是 Wails v3 桌面应用：Go 后端（Gin，端口 `:48596`）+ React 19 / Vite 前端。
 
 ## 项目结构
 
 - `main.go` - 入口；内嵌 `frontend/dist`。
 - `backend/` - Go：`model/`、`controller/`、`service/`、`router/`、`app/`、`utils/`。
-- `frontend/src/` - Vue：`pages/`、`components/`、`stores/`（Pinia）、`services/`、`i18n/`、`router/`；`wailsjs/` 为生成的绑定。
+- `frontend/src/` - React：`components/`、`store/`（Zustand）、`services/`、`i18n/`、`utils/`；`frontend/bindings/` 为 wails3 生成的绑定。
 - `docs/` - 用户/开发者指南（zh-CN + en-US）；内部架构见 `docs/dev/`。
 - `config/`、`instances/`、`envs/`、`repos/`、`logs/` - 运行时数据，已 gitignore。
 
 ## 常用命令
 
-- `wails dev` / `wails build` - 开发 / 生产构建。
+- `wails3 dev` / `wails3 build` - 开发 / 生产构建。
 - `go build ./...`、`go vet ./...`、`go test ./...` - 后端。
-- `cd frontend && npm run dev|build|lint|format` - 前端。
+- `cd frontend && npm run dev|build|typecheck` - 前端。
 
 ## 工作流
 
-- 完成每个阶段性修改后，运行一次 `wails build` 重新生成 `build/bin/DaCapo.exe`，方便用户直接启动新版查看效果。
+- 完成每个阶段性修改后，运行一次 `wails3 build` 重新生成 `build/bin/DaCapo.exe`，方便用户直接启动新版查看效果。
 
 ## 代码风格
 
 - Go：`gofmt -s`；文件命名 `<topic>.go`。
-- 前端：2 空格缩进、单引号、分号（`.editorconfig`、Prettier、ESLint `vue3-essential`）。
+- 前端：2 空格缩进、分号；遵循现有文件风格并通过 `npm run typecheck`。
 - i18n：`zh-CN` 与 `en-US` 必须同时更新。
 - 代码注释统一使用英文。
 

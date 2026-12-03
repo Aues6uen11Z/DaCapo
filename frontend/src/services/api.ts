@@ -16,8 +16,11 @@ import type {
   ReqUpdateInstance,
 } from './request';
 
+const apiBaseURL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:48596/api';
+const wsURL = import.meta.env.VITE_WS_URL || 'ws://127.0.0.1:48596/api/ws';
+
 const api = axios.create({
-  baseURL: 'http://127.0.0.1:48596/api',
+  baseURL: apiBaseURL,
 });
 
 // Access token for LAN mode. Empty in local mode, so no credential is sent.
@@ -136,8 +139,8 @@ function isUpdateMessage(data: unknown): data is UpdateMessage {
 export function connectWebSocket(callback: (data: RspWSMessage) => void) {
   if (!ws || ws.readyState === WebSocket.CLOSED) {
     const wsUrl = accessToken
-      ? `ws://127.0.0.1:48596/api/ws?token=${encodeURIComponent(accessToken)}`
-      : 'ws://127.0.0.1:48596/api/ws';
+      ? `${wsURL}?token=${encodeURIComponent(accessToken)}`
+      : wsURL;
     ws = new WebSocket(wsUrl);
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);

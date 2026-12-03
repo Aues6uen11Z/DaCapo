@@ -1,15 +1,17 @@
 {
 	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}"
+		"file_version": "0.0.1",
+		"product_version": "0.0.1"
 	},
 	"info": {
-		"0000": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
-			"CompanyName": "{{.Info.CompanyName}}",
-			"FileDescription": "{{.Info.ProductName}}",
-			"LegalCopyright": "{{.Info.Copyright}}",
-			"ProductName": "{{.Info.ProductName}}",
-			"Comments": "{{.Info.Comments}}"
+		"0409": {
+			"FileVersion": "0.0.1",
+			"ProductVersion": "0.0.1",
+			"CompanyName": "Aues6uen11Z",
+			"FileDescription": "A graphical script manager driven by configuration files",
+			"LegalCopyright": "Copyright © 2024 DaCapo Aues6uen11Z",
+			"ProductName": "DaCapo",
+			"Comments": "A graphical script manager driven by configuration files"
 		}
 	}
 }
