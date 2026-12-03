@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"dacapo/backend/model"
+	"dacapo/backend/platform"
 	"dacapo/backend/utils"
 	"errors"
 	"fmt"
@@ -11,10 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -125,11 +124,7 @@ func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, wor
 		return fmt.Errorf("failed to parse command: %w", err)
 	}
 	cmd := exec.Command(args[0], args[1:]...)
-	if runtime.GOOS == "windows" {
-		cmd.SysProcAttr = &syscall.SysProcAttr{
-			CreationFlags: 0x08000000,
-		}
-	}
+	platform.ConfigureTaskCommand(cmd)
 
 	// Set environment variables
 	cmd.Env = append(os.Environ(),
@@ -342,7 +337,7 @@ func (s *SchedulerService) startOne(instanceName string) model.InstanceResult {
 
 		cmd := task.Command
 		if strings.HasPrefix(task.Command, "py ") {
-			pythonExec := utils.GetVenvPython(istInfo.EnvName)
+			pythonExec := getVenvPython(istInfo.EnvName)
 			if pythonExec == "" {
 				return failWithError(fmt.Errorf("failed to find python executable in venv: %s", istInfo.EnvName), taskName)
 			}

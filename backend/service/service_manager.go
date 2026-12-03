@@ -10,6 +10,7 @@ type ServiceManager struct {
 	instanceService        *InstanceService
 	schedulerService       *SchedulerService
 	instanceUpdaterService *InstanceUpdaterService
+	appUpdaterService      *AppUpdaterService
 	wsService              *WebSocketService
 	notificationService    *NotificationService
 
@@ -59,6 +60,7 @@ func (sm *ServiceManager) init() {
 			schedulerService: sm.schedulerService,
 			wsService:        sm.wsService,
 		}
+		sm.appUpdaterService = &AppUpdaterService{wsService: sm.wsService}
 	})
 }
 
@@ -73,6 +75,10 @@ func (sm *ServiceManager) SchedulerService() *SchedulerService {
 
 func (sm *ServiceManager) InstanceUpdaterService() *InstanceUpdaterService {
 	return sm.instanceUpdaterService
+}
+
+func (sm *ServiceManager) AppUpdaterService() *AppUpdaterService {
+	return sm.appUpdaterService
 }
 
 func (sm *ServiceManager) WebSocketService() *WebSocketService {

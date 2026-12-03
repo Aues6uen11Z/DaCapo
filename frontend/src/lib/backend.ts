@@ -1,0 +1,171 @@
+// Backend gateway: talks to the real DaCapo Go backend (Gin :48596 + WS),
+// uses Wails bindings for native features, and falls back to a demo backend.
+import type {
+  ReqFromLocal, ReqFromRemote, ReqFromTemplate, ReqUpdateInstance, RspApi,
+  RspGetInstance, RspSettings, RspWSMessage, TaskQueue, Translation,
+} from "./types";
+import { createMockBackend } from "./mock";
+
+export interface Backend {
+  mode: "live" | "demo";
+  fetchInstance(name?: string): Promise<RspGetInstance>;
+  createLocalInstance(d: ReqFromLocal): Promise<void>;
+  createTemplateInstance(d: ReqFromTemplate): Promise<void>;
+  createRemoteInstance(d: ReqFromRemote): Promise<void>;
+  updateInstance(name: string, d: ReqUpdateInstance): Promise<Translation | undefined>;
+  deleteInstance(name: string): Promise<void>;
+  updateInstanceOrder(names: string[]): Promise<void>;
+  fetchTemplates(): Promise<string[]>;
+  deleteTemplate(name: string): Promise<void>;
+  updateTaskQueue(queues: Record<string, TaskQueue>): Promise<void>;
+  getTaskQueue(name: string): Promise<void>;
+  updateSchedulerState(type: "start" | "stop", instanceName?: string): Promise<void>;
+  updateRepo(name: string): Promise<boolean>;
+  fetchSettings(): Promise<RspSettings>;
+  updateSettings(s: Partial<RspSettings>): Promise<void>;
+  startAppUpdate(manual?: boolean): Promise<void>;
+  /** Scheduler messages go to onMsg, app-update messages to onUpd. Returns unsubscribe. */
+  connect(onMsg: (m: RspWSMessage) => void, onUpd: (type: string, data: unknown) => void): () => void;
+  send(type: string, data: unknown): void;
+  getVersion(): Promise<string>;
+  selectDir(): Promise<string>;
+  selectFile(): Promise<string>;
+  openFileExplorer(a: string, b: string, c: string): Promise<void>;
+  openURL(url: string): void;
+}
+
+const API = "http://localhost:48596/api";
+const WS = "ws://localhost:48596/api/ws";
+
+type WailsApp = {
+  GetVersion?: () => Promise<string>;
+  SelectDir?: () => Promise<string>;
+  SelectFile?: () => Promise<string>;
+  OpenFileExplorer?: (a: string, b: string, c: string) => Promise<void>;
+};
+const wails = (): WailsApp | undefined =>
+  (window as unknown as { go?: { app?: { App?: WailsApp } } }).go?.app?.App;
+const runtime = () =>
+  (window as unknown as { runtime?: { BrowserOpenURL?: (u: string) => void } }).runtime;
+
+async function request(method: string, path: string, body?: unknown, query?: Record<string, string>) {
+  const qs = query ? "?" + new URLSearchParams(query).toString() : "";
+  const res = await fetch(API + path + qs, {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || res.statusText);
+  return data;
+}
+
+async function call<T = unknown>(method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<T> {
+  const data: RspApi & T = await request(method, path, body, query);
+  if (data.code !== 0) throw new Error(data.detail || data.message || "Request failed");
+  return data;
+}
+
+const isUpdateMessage = (d: unknown): d is { type: string; data?: unknown; message?: string } => {
+  if (!d || typeof d !== "object") return false;
+  const t = (d as { type?: unknown }).type;
+  return typeof t === "string" && (t.startsWith("update_") || t.includes("restart") || t.includes("upgrade"));
+};
+
+function createLiveBackend(): Backend {
+  let ws: WebSocket | null = null;
+  const msgCbs = new Set<(m: RspWSMessage) => void>();
+  const updCbs = new Set<(type: string, data: unknown) => void>();
+
+  const open = () => {
+    if ((!msgCbs.size && !updCbs.size) || (ws && ws.readyState !== WebSocket.CLOSED)) return;
+    ws = new WebSocket(WS);
+    ws.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (isUpdateMessage(data)) updCbs.forEach((cb) => cb(data.type, data.data ?? data.message));
+        else msgCbs.forEach((cb) => cb(data as RspWSMessage));
+      } catch (e) {
+        console.error("Bad WS message", e);
+      }
+    };
+    // Same policy as before: reconnect after 5s while someone is listening
+    ws.onclose = () => { if (msgCbs.size || updCbs.size) setTimeout(open, 5000); };
+  };
+
+  return {
+    mode: "live",
+    fetchInstance: (name) => call<RspGetInstance>("GET", name ? `/instance/${encodeURIComponent(name)}` : "/instance"),
+    createLocalInstance: async (d) => { await call("POST", "/instance/local", d); },
+    createTemplateInstance: async (d) => { await call("POST", "/instance/template", d); },
+    createRemoteInstance: async (d) => { await call("POST", "/instance/remote", d); },
+    updateInstance: async (name, d) =>
+      (await call<{ translation?: Translation }>("PATCH", `/instance/${encodeURIComponent(name)}`, d)).translation,
+    deleteInstance: async (name) => { await call("DELETE", `/instance/${encodeURIComponent(name)}`); },
+    updateInstanceOrder: async (names) => { await call("PATCH", "/instance/order", { names }); },
+    fetchTemplates: async () => (await call<{ templates: string[] }>("GET", "/template")).templates ?? [],
+    deleteTemplate: async (name) => { await call("DELETE", `/template/${encodeURIComponent(name)}`); },
+    updateTaskQueue: async (queues) => { await call("PATCH", "/scheduler/queue", { queues }); },
+    getTaskQueue: async (name) => { await call("GET", `/scheduler/queue/${encodeURIComponent(name)}`); },
+    updateSchedulerState: async (type, instanceName) => {
+      await call("PATCH", "/scheduler/state", { type, instance_name: instanceName });
+    },
+    updateRepo: async (name) => (await call<{ is_updated: boolean }>("GET", `/updater/${encodeURIComponent(name)}`)).is_updated,
+    fetchSettings: () => request("GET", "/settings"),
+    updateSettings: async (s) => { await call("PATCH", "/settings", s); },
+    startAppUpdate: async (manual = false) => {
+      if (ws?.readyState !== WebSocket.OPEN) throw new Error("WebSocket is not connected");
+      await call("POST", "/app/check-update", {}, manual ? { manual: "true" } : undefined);
+    },
+    connect(onMsg, onUpd) {
+      msgCbs.add(onMsg); updCbs.add(onUpd); open();
+      return () => { msgCbs.delete(onMsg); updCbs.delete(onUpd); };
+    },
+    send(type, data) {
+      if (ws?.readyState !== WebSocket.OPEN) throw new Error("WebSocket is not connected");
+      ws.send(JSON.stringify({ type, data }));
+    },
+    getVersion: async () => (await wails()?.GetVersion?.()) ?? "*",
+    selectDir: async () => {
+      const select = wails()?.SelectDir;
+      if (!select) throw new Error("Desktop client required");
+      return select();
+    },
+    selectFile: async () => {
+      const select = wails()?.SelectFile;
+      if (!select) throw new Error("Desktop client required");
+      return select();
+    },
+    openFileExplorer: async (a, b, c) => {
+      const openExplorer = wails()?.OpenFileExplorer;
+      if (!openExplorer) throw new Error("Desktop client required");
+      await openExplorer(a, b, c);
+    },
+    openURL: (url) => { const r = runtime(); if (r?.BrowserOpenURL) r.BrowserOpenURL(url); else window.open(url, "_blank", "noopener"); },
+  };
+}
+
+async function ping(timeout: number) {
+  const ctl = new AbortController();
+  const id = setTimeout(() => ctl.abort(), timeout);
+  try {
+    await fetch(`${API}/settings`, { signal: ctl.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+/** Live when the Go backend answers; demo otherwise (or with ?demo in the URL). */
+export async function createBackend(): Promise<Backend> {
+  if (new URLSearchParams(window.location.search).has("demo")) return createMockBackend();
+  const inWails = !!wails();
+  const attempts = inWails ? 6 : 1;
+  for (let i = 0; i < attempts; i++) {
+    if (await ping(inWails ? 1500 : 900)) return createLiveBackend();
+    if (i < attempts - 1) await new Promise((r) => setTimeout(r, 400));
+  }
+  return inWails ? createLiveBackend() : createMockBackend();
+}

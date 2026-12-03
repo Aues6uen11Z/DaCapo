@@ -4,10 +4,9 @@ import (
 	"context"
 	"dacapo/backend/controller"
 	"dacapo/backend/model"
+	"dacapo/backend/platform"
 	"dacapo/backend/service"
 	"dacapo/backend/utils"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -19,8 +18,6 @@ import (
 // Define version constant
 // This is a placeholder. The actual version is set during CI/CD build.
 const Version = "0.0.0-dev"
-
-// var wailsContext *context.Context
 
 // App struct
 type App struct {
@@ -42,11 +39,11 @@ func (a *App) Startup(ctx context.Context) {
 	utils.Logger.Info("Application is starting up")
 	a.ctx = ctx
 
-	utils.SetAppVersion(Version)
-	utils.SetAppContext(ctx)
+	updater := service.GetServiceManager().AppUpdaterService()
+	updater.SetVersion(Version)
 
 	// Wake up the screen on startup
-	if err := utils.WakeScreen(); err != nil {
+	if err := platform.WakeScreen(); err != nil {
 		utils.Logger.Error("Failed to wake screen: %v", err)
 	}
 
@@ -66,16 +63,7 @@ func (a *App) Startup(ctx context.Context) {
 		}
 	}
 
-	// Check if the old executable file exists and delete it
-	oldFilePath := ".DaCapo.exe.old"
-	if _, err := os.Stat(oldFilePath); err == nil {
-		err := os.Remove(oldFilePath)
-		if err != nil {
-			utils.Logger.Errorf("Failed to delete old executable file: %v", err)
-			return
-		}
-		utils.Logger.Infof("Deleted old executable file: %s", oldFilePath)
-	}
+	updater.CleanBackup()
 }
 
 // OnSecondInstanceLaunch handles when a second instance of the app is launched
@@ -145,11 +133,11 @@ func (a App) DomReady(ctx context.Context) {
 	var closeFunc func()
 	switch settings.AutoActionType {
 	case "close_app":
-		closeFunc = utils.CloseApp
+		closeFunc = func() { closeApp(a.ctx) }
 	case "hibernate":
-		closeFunc = utils.Hibernate
+		closeFunc = func() { runPowerAction("hibernation", platform.Hibernate) }
 	case "shutdown":
-		closeFunc = utils.Shutdown
+		closeFunc = func() { runPowerAction("shutdown", platform.Shutdown) }
 	}
 
 	if settings.AutoActionTrigger == "scheduled" && settings.AutoActionCron != "" && closeFunc != nil {
@@ -230,9 +218,15 @@ func (a *App) OpenFileExplorer(workDir, logPath, instanceName string) {
 		absPath = filepath.Join(workDir, logPath)
 	}
 
-	cmd := exec.Command("explorer.exe", absPath)
-	err := cmd.Start()
+	absPath, err := filepath.Abs(absPath)
 	if err != nil {
-		utils.Logger.Errorf("Failed to open explorer: %v", err)
+		utils.Logger.Errorf("Failed to resolve explorer path: %v", err)
+		return
 	}
+
+	go func() {
+		if err := platform.OpenPath(absPath); err != nil {
+			utils.Logger.Errorf("Failed to open explorer: %v", err)
+		}
+	}()
 }

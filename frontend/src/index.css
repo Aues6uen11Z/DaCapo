@@ -1,0 +1,681 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Keep visibility outside the opening animation so cancellation can still fade out. */
+.light-wing {
+  mask-image: linear-gradient(to right, transparent, #000 20px);
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.light-wing[data-active="true"] { opacity: 1; }
+.light-wing .wing-feather,
+.light-wing .wing-trails {
+  transform-origin: 0 0;
+}
+/* The canvas uses CSS pixels; its root must match the SVG root during reveal. */
+.light-wing canvas.wing-trails { transform-origin: 140px 28px; }
+.light-wing .wing-upper { --fold: -35deg; --delay: 0ms; }
+.light-wing .wing-middle { --fold: -3deg; --delay: 30ms; }
+.light-wing .wing-lower { --fold: 51deg; --delay: 80ms; }
+.light-wing[data-active="true"] .wing-feather {
+  opacity: 1;
+  animation: wing-open 820ms cubic-bezier(.18,.75,.25,1) var(--delay) both;
+}
+.light-wing[data-active="true"] .wing-trails {
+  opacity: 1;
+  animation: wing-stream 1000ms ease-out 120ms both;
+}
+.wing-flare { animation: wing-flare 600ms ease-out both; }
+.light-wing[data-paused="true"] * { animation-play-state: paused !important; }
+@keyframes wing-open {
+  from { opacity: 0; transform: rotate(var(--fold)) scale(.18,.08); }
+  22% { opacity: .7; }
+  to { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+@keyframes wing-stream {
+  from { opacity: 0; transform: scale(.15,.3); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes wing-flare {
+  from { opacity: .6; }
+  to { opacity: 0; }
+}
+.light-wing[data-still="true"],
+.light-wing[data-still="true"] * { animation: none !important; transition: none !important; }
+.light-wing[data-still="true"] .wing-flare { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .light-wing, .light-wing * { animation: none !important; transition: none !important; }
+  .light-wing .wing-flare { opacity: 0; }
+}
+
+@font-face {
+  font-family: "Inter Local";
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Local";
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* Pearl-white surfaces, ink controls and violet selection; pink lights up on run. */
+:root, .theme-light {
+  color-scheme: light;
+  --bg: #f5f4f9;
+  --bg-2: #edebf3;
+  --rail: #ffffff;
+  --chrome: #ffffff;
+  --nav: #ffffff;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-2: #f7f6fb;
+  --elevated: #ffffff;
+  --line: #eae8f0;
+  --line-strong: #d9d6e2;
+  --fg: #1f1b28;
+  --fg-2: #4e4959;
+  --fg-3: #686373;
+  --primary: #5834a9;
+  --primary-hover: #6a3fd0;
+  --primary-fg: #ffffff;
+  --accent: #7c4fe0;
+  --accent-strong: #6a3fd0;
+  --accent-soft: #f4effd;
+  --accent-fg: #ffffff;
+  --pink: #ea6bcb;
+  --iris: #7fa8ff;
+  --star: #ea6bcb;
+  --ok: #1a7f56;
+  --warn: #9a6200;
+  --err: #c0344d;
+  --info: #3566b8;
+  --log-bg: #ffffff;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 1px rgba(24, 24, 27, 0.055),
+    0 1px 2px rgba(24, 24, 27, 0.045), 0 10px 24px -14px rgba(24, 24, 27, 0.12);
+  --shadow-btn: 0 1px 0 rgba(255, 255, 255, 0.95) inset, 0 0 0 1px rgba(24, 24, 27, 0.08),
+    0 2px 5px rgba(24, 24, 27, 0.08), 0 8px 16px -8px rgba(24, 24, 27, 0.14);
+  --shadow-pop: 0 0 0 1px rgba(24, 24, 27, 0.07), 0 4px 10px rgba(24, 24, 27, 0.06),
+    0 20px 44px -12px rgba(24, 24, 27, 0.22);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #121118;
+  --bg-2: #27252f;
+  --rail: #16151c;
+  --chrome: #1b1a21;
+  --nav: #1b1a21;
+  --surface: #1b1a21;
+  --surface-solid: #1b1a21;
+  --surface-2: #24222b;
+  --elevated: #201f27;
+  --line: #2d2b35;
+  --line-strong: #3d3a47;
+  --fg: #f5f3f8;
+  --fg-2: #c1bccb;
+  --fg-3: #9a95a6;
+  --primary: #c9b6ff;
+  --primary-hover: #d8c8ff;
+  --primary-fg: #211e26;
+  --accent: #b79dff;
+  --accent-strong: #c9b6ff;
+  --accent-soft: #2f2640;
+  --accent-fg: #17131f;
+  --pink: #f08ad8;
+  --iris: #8fb3ff;
+  --star: #f08ad8;
+  --ok: #6fd3a3;
+  --warn: #e8bd72;
+  --err: #f593a5;
+  --info: #93b8ff;
+  --log-bg: #17161c;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.045) inset, 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 12px 28px -16px rgba(0, 0, 0, 0.6);
+  --shadow-btn: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 6px 14px -4px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 24px 60px -12px rgba(0, 0, 0, 0.72);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-chrome: var(--chrome);
+  --color-rail: var(--rail);
+  --color-nav: var(--nav);
+  --color-surface: var(--surface);
+  --color-surface-solid: var(--surface-solid);
+  --color-surface-2: var(--surface-2);
+  --color-elevated: var(--elevated);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-pink: var(--pink);
+  --color-iris: var(--iris);
+  --color-star: var(--star);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-err: var(--err);
+  --color-info: var(--info);
+  --font-sans: "Inter Local", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "JetBrains Local", "SF Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  /* A whisper of Finality's dusk: lavender from the upper right, rose from the lower left.
+     Cards stay opaque, so the light only lives in the gutters between them. */
+  background:
+    radial-gradient(1100px 620px at 100% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    radial-gradient(900px 520px at 8% 115%, color-mix(in srgb, var(--pink) 5%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  user-select: none;
+}
+
+input,
+textarea,
+.selectable {
+  user-select: text;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+button:not(:disabled), a {
+  cursor: pointer;
+}
+
+/* Thin, quiet scrollbars */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  overscroll-behavior: contain;
+}
+.scroll-quiet:hover {
+  scrollbar-color: var(--line-strong) transparent;
+}
+.scroll-quiet::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-quiet::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 99px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-quiet:hover::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+}
+.scroll-quiet::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+
+.surface-panel {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 320ms cubic-bezier(.2,.8,.2,1);
+}
+
+/* Settings group wells share the same resting light as cards. */
+.group-well {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-card);
+}
+
+/* A gentle violet lift for the one card being pointed at. */
+.lift-hover {
+  transition: box-shadow 320ms cubic-bezier(.2,.8,.2,1), border-color 200ms ease, background-color 150ms ease;
+}
+.lift-hover:hover {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 1px rgba(24, 24, 27, 0.06),
+    0 2px 4px rgba(24, 24, 27, 0.05), 0 14px 30px -16px color-mix(in srgb, var(--accent) 38%, rgba(24, 24, 27, 0.1));
+}
+.dark .lift-hover:hover {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 16px 32px -16px color-mix(in srgb, var(--accent) 30%, rgba(0, 0, 0, 0.6));
+}
+
+.btn-raised {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-btn);
+}
+
+.btn-raised.idle-pulse:not(:disabled) { color: var(--accent-strong); }
+
+.switch-track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, var(--accent-strong), color-mix(in srgb, var(--accent) 72%, var(--pink)));
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.switch-track[aria-checked="true"]::before { opacity: 1; }
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-ring:focus-visible,
+.field:focus-within {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .status-star-halo, .status-star-cross, .demo-tag::before { opacity: 0 !important; }
+  .status-star-core { transform: none !important; }
+}
+.reduce-motion .status-star-halo, .reduce-motion .status-star-cross, .reduce-motion .demo-tag::before { opacity: 0 !important; }
+.reduce-motion .status-star-core { transform: none !important; }
+
+.app-brand-icon {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(160deg, #2e2e35, #151518);
+  box-shadow: inset 0 1px 0 #ffffff24, 0 1px 2px #0000002e, 0 8px 16px -10px #00000066;
+}
+
+/* Running, and only running, gets the full pink-violet light. */
+.dot-live {
+  background: linear-gradient(135deg, var(--pink), var(--accent));
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--pink) 45%, transparent);
+  animation: dot-breathe 2.2s ease-out infinite;
+}
+@keyframes dot-breathe {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pink) 42%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pink) 0%, transparent); }
+}
+
+.status-star { color: inherit; }
+.status-star-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: star-breathe 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 55%, transparent));
+}
+.status-star-halo {
+  background: radial-gradient(closest-side, color-mix(in srgb, currentColor 42%, transparent), color-mix(in srgb, currentColor 12%, transparent) 55%, transparent);
+  animation: star-halo 2.6s ease-out infinite;
+}
+.status-star-cross {
+  transform-box: border-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: star-cross 5.2s ease-in-out infinite;
+}
+@keyframes star-breathe {
+  0%, 100% { transform: scale(0.86) rotate(0deg); }
+  50% { transform: scale(1.08) rotate(8deg); }
+}
+@keyframes star-halo {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  70%, 100% { transform: scale(1.25); opacity: 0; }
+}
+@keyframes star-cross {
+  0%, 62%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  70% { opacity: 0.85; transform: scale(1) rotate(0deg); }
+  82% { opacity: 0; transform: scale(1.5) rotate(45deg); }
+}
+
+@keyframes ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes trigger-pulse {
+  0%, 100% { opacity: 0.22; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(1.07); }
+}
+
+@property --ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 210deg;
+}
+@keyframes ring-orbit { to { --ring-angle: 570deg; } }
+
+.live-ring::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--ring-angle), var(--iris), var(--accent), var(--pink), var(--iris));
+  animation: ring-orbit 6s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The start button shares the same pill/circle family as its running counterpart:
+   when idle it wears a faint breathing ring, hinting at the light it will release. */
+.idle-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--pink) 24%);
+  pointer-events: none;
+  animation: trigger-pulse 3s ease-in-out infinite;
+}
+.idle-pulse:hover::after {
+  inset: -3px;
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--pink) 40%);
+  opacity: 0.85;
+  animation: none;
+}
+
+.rail-live::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 150px;
+  pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--pink) 11%, transparent), color-mix(in srgb, var(--accent) 4%, transparent) 48%, transparent);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.rail-live[data-live="true"]::after {
+  opacity: 1;
+}
+
+@media (max-height: 560px) {
+  .rail-tile-list { gap: 0; }
+  .rail-tile { gap: 2px; padding-block: 2px 3px; }
+  .rail-tile-glyph { width: 34px; height: 34px; }
+}
+
+.log-panel { container: logs / inline-size; }
+.log-follow > :first-child { animation: log-follow-in 150ms ease-out both; }
+@keyframes log-follow-in {
+  from { opacity: 0.45; transform: translateY(-1px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.log-grid {
+  display: grid;
+  grid-template-columns: 78px 54px minmax(0, 1fr);
+  column-gap: 10px;
+  padding-inline: 12px;
+}
+
+@container logs (max-width: 470px) {
+  .log-wide { display: none !important; }
+}
+
+@container logs (min-width: 471px) {
+  .log-compact { display: none !important; }
+}
+
+@container logs (max-width: 360px) {
+  .log-grid {
+    grid-template-columns: 64px 46px minmax(0, 1fr);
+    column-gap: 6px;
+    padding-inline: 10px;
+  }
+}
+
+.settings-content { container: settings / inline-size; }
+
+@container settings (max-width: 390px) {
+  .settings-row-stacked { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .settings-row-stacked .settings-row-control { width: 100%; }
+  .settings-form { grid-template-columns: minmax(0, 1fr); }
+  .settings-source button { padding-inline: 4px; font-size: 11.5px; }
+  .settings-pane-title { align-items: flex-start; }
+}
+
+/* Logs stay ink on a quiet well; only warnings, errors and paths take colour. */
+.log-lvl-info, .log-info { color: var(--fg-2); }
+.log-lvl-warn, .log-warn { color: var(--warn); }
+.log-lvl-error, .log-error { color: var(--err); }
+.log-lvl-success, .log-success { color: var(--ok); }
+.log-lvl-debug, .log-debug { color: var(--fg-3); }
+.log-time { color: var(--fg-3); }
+.log-error { font-weight: 600; }
+.log-path { color: var(--info); }
+.log-url { color: var(--info); text-decoration: underline; text-underline-offset: 2px; }
+.log-number, .log-string { color: var(--fg); }
+.log-true { color: var(--ok); }
+.log-false { color: var(--err); }
+.log-none { color: var(--fg-3); font-style: italic; }
+.log-muted { color: var(--fg-3); }
+.log-bracket { color: var(--fg-2); font-weight: 600; }
+
+
+/* ───────── Finality details ───────── */
+
+/* Primary buttons: a soft top light and a single sheen that crosses on hover. */
+.btn-sheen {
+  overflow: hidden;
+  isolation: isolate;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 55%);
+}
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -1px auto -1px -60%;
+  width: 45%;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  transform: skewX(-18deg) translateX(0);
+  opacity: 0;
+  pointer-events: none;
+}
+.dark .btn-sheen::after { background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent); }
+.btn-sheen:not(:disabled):hover::after {
+  animation: sheen-pass 900ms cubic-bezier(.3,.7,.3,1) both;
+}
+@keyframes sheen-pass {
+  0% { opacity: 0; transform: skewX(-18deg) translateX(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: skewX(-18deg) translateX(420%); }
+}
+
+/* Card headers: the icon gets a hint of colour only when the card is hovered. */
+.card-icon { transition: color 220ms ease, transform 320ms cubic-bezier(.2,.8,.2,1); }
+.surface-panel:hover .card-icon { color: var(--accent-strong); }
+
+/* Splash: halo drawn, star glints, a letter-spaced line like the title card. */
+.splash-tagline {
+  letter-spacing: 0.62em;
+  padding-left: 0.62em;
+  background: linear-gradient(90deg, var(--fg-3), var(--accent), var(--pink), var(--fg-3));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tagline-flow 3.2s ease-in-out infinite;
+}
+@keyframes tagline-flow {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+.splash-track {
+  position: relative;
+  overflow: hidden;
+  background: var(--line);
+}
+.splash-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--pink), transparent);
+  animation: track-run 1.25s cubic-bezier(.45,0,.25,1) infinite;
+}
+@keyframes track-run {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(260%); }
+}
+
+/* Brand star twinkles occasionally, never constantly. */
+.mark-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mark-twinkle 4.8s ease-in-out infinite;
+}
+@keyframes mark-twinkle {
+  0%, 70%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  78% { transform: scale(0.55) rotate(45deg); opacity: 0.7; }
+  86% { transform: scale(1.25) rotate(90deg); opacity: 1; }
+}
+
+/* Welcome: one slow floating orbit around the mark. */
+.welcome-orbit {
+  position: absolute;
+  inset: -18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  animation: ring-spin 24s linear infinite;
+}
+.welcome-orbit::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, var(--pink), var(--accent));
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pink) 60%, transparent);
+}
+.welcome-glow {
+  position: absolute;
+  inset: -60px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--pink) 6%, transparent) 55%, transparent);
+  filter: blur(6px);
+  animation: glow-breathe 5s ease-in-out infinite;
+}
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.7; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+.welcome-kicker {
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+}
+
+/* Count badge pops softly when its number changes. */
+@keyframes count-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.count-pop { animation: count-pop 360ms cubic-bezier(.2,.9,.3,1.2) both; }
+
+/* Fresh log lines settle in rather than snapping. */
+.log-row-in { animation: log-row-in 280ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes log-row-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Queued task rows: a whisper of violet on hover, matching the selection pill. */
+.task-row {
+  transition: border-color 180ms ease, box-shadow 220ms ease, background-color 150ms ease, transform 220ms cubic-bezier(.2,.8,.2,1);
+}
+.task-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line-strong)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent), 0 1px 1px rgba(24,24,27,.03);
+}
+
+/* Segmented control: a white "key" like the native macOS inset selection. */
+.seg-key {
+  background: var(--surface-solid);
+  box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.06), 0 1px 2px rgba(24, 24, 27, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
+.dark .seg-key {
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface-2));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+.seg-item { transition: color 180ms ease; }
+
+/* Rail demo tag: a tiny capsule with a breathing dot. */
+.demo-tag {
+  position: relative;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+.demo-tag:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--fg-2); }
+.demo-tag::before {
+  content: "";
+  display: inline-block;
+  width: 5px; height: 5px;
+  margin-right: 5px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, var(--pink), var(--accent));
+  vertical-align: 1px;
+  animation: dot-breathe 2.2s ease-out infinite;
+}
+
+/* Saved tick: a small springy pop. */
+@keyframes tick-pop {
+  0% { transform: scale(0.4) rotate(-30deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.tick-pop { animation: tick-pop 420ms cubic-bezier(.2,.9,.3,1.3) both; }
+
+/* Nav group chevron gets a hint of colour when hovered. */
+.nav-row { transition: background-color 160ms ease, color 160ms ease; }
+
+/* Focus ring gets the brand's softest violet instead of a hard outline. */
+.focus-ring:focus-visible,
+.field:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent),
+    0 0 0 1.5px color-mix(in srgb, var(--accent) 62%, transparent);
+}

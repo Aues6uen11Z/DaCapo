@@ -47,7 +47,7 @@ func (s *InstanceUpdaterService) UpdateRepo(instanceName string) (model.RspUpdat
 		utils.Logger.Warnf("[%s]: Failed to remove symlink: %v", instanceName, err)
 	}
 	utils.Logger.Infof("[%s]: Pulling latest changes", instanceName)
-	if err := utils.GitPull(istInfo.LocalPath); err != nil {
+	if err := gitPull(istInfo.LocalPath); err != nil {
 		utils.Logger.Errorf("[%s]: Failed to pull: %v", instanceName, err)
 		s.schedulerService.UpdateInstanceStatus(instanceName, model.StatusFailed)
 		return model.RspUpdateRepo{
@@ -164,7 +164,7 @@ func (s *InstanceUpdaterService) createEnv(tm *model.TaskManager, envPath string
 		var cmd string
 
 		// Try to get UV executable (system -> bundled -> download)
-		uvPath, err := utils.GetUVExecutable()
+		uvPath, err := getUVExecutable()
 		if err == nil && pythonVersion != "" {
 			// Use uv to create venv with specific Python version
 			cmd = fmt.Sprintf("\"%s\" venv --python %s \"%s\"", uvPath, pythonVersion, envPath)
@@ -256,7 +256,7 @@ func (s *InstanceUpdaterService) installDeps(tm *model.TaskManager, envPath, dep
 	}
 
 	// Try to get UV executable (system -> bundled -> download)
-	uvPath, uvErr := utils.GetUVExecutable()
+	uvPath, uvErr := getUVExecutable()
 	if uvErr == nil {
 		// Use uv to install dependencies
 		cmd = fmt.Sprintf("\"%s\" pip install -r \"%s\" --python \"%s\" -i %s",
@@ -265,7 +265,7 @@ func (s *InstanceUpdaterService) installDeps(tm *model.TaskManager, envPath, dep
 	} else {
 		// Fallback to pip
 		utils.Logger.Warnf("[%s]: UV not available (%v), using pip", tm.InstanceName, uvErr)
-		pythonExec := utils.GetVenvPython(filepath.Base(envPath))
+		pythonExec := getVenvPython(filepath.Base(envPath))
 		if pythonExec == "" {
 			return fmt.Errorf("python not found in %s", envPath)
 		}

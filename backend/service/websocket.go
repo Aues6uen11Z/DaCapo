@@ -30,10 +30,7 @@ func (s *WebSocketService) HandleConnection(conn *websocket.Conn, messageHandler
 		// Handle different message types
 		if msgType, ok := msg["type"].(string); ok {
 			if data, ok := msg["data"].(map[string]any); ok {
-				// Handle app update related messages
-				if msgType == "update_confirm_response" || msgType == "restart_confirm_response" {
-					messageHandler(msgType, data)
-				}
+				messageHandler(msgType, data)
 			}
 		}
 	}
@@ -99,6 +96,14 @@ func (s *WebSocketService) BroadcastState(istName, state string) {
 		State:        state,
 	}
 	utils.GetWSManager().BroadcastJSON(message)
+}
+
+func (s *WebSocketService) broadcastAppUpdate(msgType string, data any, message string) {
+	utils.GetWSManager().BroadcastJSON(model.RspUpdateMessage{
+		Type:    msgType,
+		Data:    data,
+		Message: message,
+	})
 }
 
 // BroadcastLog broadcasts log messages and saves to file
