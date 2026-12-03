@@ -18,6 +18,7 @@ Before writing files, identify and record:
 5. Whether the program writes configuration or state back to disk.
 6. Secrets and credentials; their defaults must be empty.
 7. Whether the repository is intended to be installed from remote by DaCapo.
+8. Which capabilities are standalone entry points and which only run inside a composite sequence, and whether each enable/toggle flag is honored by the dispatched entry point or only by the target's internal orchestration.
 
 Do not invent configuration semantics. Trace each exposed setting to the target project's parser or documentation. If two source files disagree, ask instead of choosing silently.
 
@@ -29,6 +30,7 @@ Do not invent configuration semantics. Trace each exposed setting to the target 
 | Native config is YAML/TOML/INI or has a different schema | Transient adapter | Read DaCapo JSON, convert, write a temporary native config, invoke the original entry point, clean up |
 | Program mutates its native config or derives runtime state | Bidirectional adapter | Before execution, sync safe DaCapo values into native config; after execution, sync derived/read-only values back to DaCapo JSON |
 | Target has generated/rich configuration metadata | Generated template | Generate DaCapo template and i18n from the source schema, but commit the generated result unless the project normally keeps generated files out |
+| A capability runs only inside a composite sequence and has no entry point of its own | In-process runner | The adapter imports the target's modules, wraps its own setup/teardown, and runs that capability directly |
 
 For a simple integration, choose the first pattern that works. Do not add bidirectional synchronization speculatively.
 
@@ -96,6 +98,11 @@ Rules:
 - A Python task only uses the DaCapo virtual environment when its command starts with `py `.
 - Make `config_path` unique per instance and place it inside the target repository. Its parent directory must already exist; DaCapo links `instances/<instance>.json` to this path.
 - Do not put secrets in template defaults or i18n files.
+- Name items as feature nouns. A checkbox that toggles a feature is named after the feature, never "Enable X"; help is empty unless it adds real information such as constraints, where to obtain a value, or side effects. Never restate "true to enable, false to disable", never repeat the item name inside its own help.
+- Expose a toggle only if the dispatched entry point actually reads it. A flag that gates only the target's internal composite sequence does nothing for a standalone task; the DaCapo task `active` is the toggle.
+- Do not expose tasks that cannot live under a scheduler: infinite loops that never exit, launchers that open the target's own GUI, or takeover modes tied to that GUI.
+- Keep task-specific settings under their task; only settings consumed by every task belong in `Project/General`. If a composite task is kept alongside its constituents, its own sub-step toggles stay in its group and the README warns about duplicate execution.
+- `_Base` never enters the generated instance JSON, so it is the safe place for DaCapo-facing presets (for example a default language) that must not reach the target's unknown-key validation.
 
 DaCapo generates the runtime config as values only, without `type`, `option`, `help`, `hidden`, or `disabled`. The adapter must read this JSON shape:
 
@@ -132,11 +139,19 @@ Adapter sequence:
 
 If the target expects another format, write a temporary file rather than overwriting the user's native config. For bidirectional synchronization, compare template item metadata and never copy DaCapo metadata into native config. Sync project-generated values back only to items explicitly intended to be read-only or derived in the DaCapo template.
 
-Avoid wrapping every task in one monolithic command when the target has distinct task boundaries. Distinct DaCapo Tasks let users choose activity and priority independently.
+Avoid wrapping every task in one monolithic command when the target has distinct task boundaries. Distinct DaCapo Tasks let users choose activity and priority independently. If a composite run is kept, it competes with its own constituents in the queue; say so in the README.
+
+When a capability has no entry point of its own, run it in-process: import the target's modules, force that capability's enable flag in the generated native config if the target checks it, wrap the target's own setup and teardown, and let DaCapo see the real exit status. Verify the import chain works without the target's main entry preheating it.
+
+When the target stores a value as a list or dict where the DaCapo item is a string (or the reverse), convert in both directions: before dispatch and again when syncing values back, so a round trip never changes the item's type.
 
 ## 5. Add multilingual support only when needed
 
 If target users need more than the template language, create `i18n/<language>.json` beside `template.*` using DaCapo's `Menu.tasks.groups.items` translation structure. Generate translations from committed template keys so no key is missing. Do not add localization solely to integrate with DaCapo.
+
+Keep the generator committed when the template is large. After any key change, regenerate every language file and scan the output for names that still equal their raw keys; those are missing translations.
+
+DaCapo's UI falls back to the template's help when a translation help is empty, so clean boilerplate in the template help itself. Blanking it only in translations changes nothing.
 
 ## 6. Document remote installation
 
@@ -163,6 +178,8 @@ Run all checks that apply and report what was actually verified:
 - Create two sample config paths and confirm they cannot share mutable state by mistake.
 - Confirm Python dependency installation uses `env_name`, `deps_path`, and `python_version`.
 - Confirm secrets remain empty in committed files.
+- Confirm every exposed toggle is read by the exact entry point each task dispatches.
+- Scan generated i18n files for names that still equal their raw keys.
 - Re-read the target project's diff; every added setting must map to a real setting or intentional adapter behavior.
 
 Never claim a working integration from template inspection alone; execute at least one representative task command unless external hardware, credentials, or network access make that impossible. In that case state the blocking precondition exactly.
