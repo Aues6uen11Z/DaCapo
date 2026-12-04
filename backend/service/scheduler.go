@@ -30,8 +30,33 @@ const (
 )
 
 type SchedulerService struct {
-	wsService    *WebSocketService
-	notifService *NotificationService
+	wsService            *WebSocketService
+	notifService         *NotificationService
+	runningChangeMu      sync.RWMutex
+	runningChangeHandler func(bool)
+}
+
+// SetRunningChangeHandler registers a callback for global scheduler state changes.
+func (s *SchedulerService) SetRunningChangeHandler(handler func(bool)) {
+	s.runningChangeMu.Lock()
+	s.runningChangeHandler = handler
+	s.runningChangeMu.Unlock()
+}
+
+func (s *SchedulerService) setRunning(running bool) {
+	scheduler := model.GetScheduler()
+	if running {
+		scheduler.Start()
+	} else {
+		scheduler.Stop()
+	}
+
+	s.runningChangeMu.RLock()
+	handler := s.runningChangeHandler
+	s.runningChangeMu.RUnlock()
+	if handler != nil {
+		handler(running)
+	}
 }
 
 // UpdateTaskQueue updates the task queue
@@ -379,7 +404,7 @@ func (s *SchedulerService) startOne(instanceName string) model.InstanceResult {
 // StartAll starts tasks for all instances
 func (s *SchedulerService) StartAll() {
 	scheduler := model.GetScheduler()
-	scheduler.Start()
+	s.setRunning(true)
 	s.wsService.BroadcastState("", model.StatusRunning)
 	utils.Logger.Info("Scheduler started")
 
@@ -389,7 +414,7 @@ func (s *SchedulerService) StartAll() {
 	var instances []model.InstanceInfo
 	if err := model.GetAllInstances(&instances); err != nil {
 		utils.Logger.Error("Failed to get all instances:", err)
-		scheduler.Stop()
+		s.setRunning(false)
 		s.wsService.BroadcastState("", model.StatusPending)
 		return
 	}
@@ -457,7 +482,7 @@ func (s *SchedulerService) StartAll() {
 		}
 
 		utils.Logger.Info("All tasks completed, stopping scheduler")
-		scheduler.Stop()
+		s.setRunning(false)
 		scheduler.TriggerCloseFunc()
 		s.wsService.BroadcastState("", model.StatusPending)
 	}()
@@ -593,7 +618,7 @@ func (s *SchedulerService) StopAll() {
 	}
 
 	// Stop the scheduler
-	scheduler.Stop()
+	s.setRunning(false)
 	s.wsService.BroadcastState("", model.StatusPending)
 
 	// Get all instances

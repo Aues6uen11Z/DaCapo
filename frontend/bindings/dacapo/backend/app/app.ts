@@ -14,6 +14,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as application$0 from "../../../github.com/wailsapp/wails/v3/pkg/application/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * DomReady is called after the frontend runtime has loaded.
  */
@@ -62,4 +66,12 @@ export function SelectDir(): $CancellablePromise<string> {
  */
 export function SelectFile(): $CancellablePromise<string> {
     return $Call.ByID(3509358595);
+}
+
+/**
+ * TrafficLightRect is only meaningful on macOS; other platforms draw their own
+ * caption buttons and report the zero value.
+ */
+export function TrafficLightRect(): $CancellablePromise<$models.TrafficLightRect> {
+    return $Call.ByID(2243497696);
 }

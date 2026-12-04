@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { Events } from "@wailsio/runtime";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useApp, useT } from "@/store/app";
-import { inWails } from "@/lib/backend";
 import { Button } from "@/components/ui";
 import { Rail } from "@/components/Rail";
 import { InstanceView } from "@/components/InstanceView";
@@ -68,12 +66,6 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  // The system tray menu's "Settings" entry asks the UI to open the settings window.
-  useEffect(() => {
-    if (!inWails()) return;
-    const off = Events.On("tray:open-settings", () => useApp.getState().openSettings());
-    return () => { off(); };
-  }, []);
 
   if (!home) return (
     <div className="flex h-full min-h-0 flex-col">

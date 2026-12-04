@@ -1,6 +1,6 @@
 # 架构概览
 
-> 相关文件：`main.go`、`backend/router/router.go`、`backend/service/service_manager.go`、`backend/service/websocket.go`、`backend/utils/ws_manager.go`、`backend/app/app.go`
+> 相关文件：`main.go`、`backend/router/router.go`、`backend/service/service_manager.go`、`backend/service/scheduler.go`、`backend/service/websocket.go`、`backend/utils/ws_manager.go`、`backend/app/app.go`
 
 ## 技术栈
 
@@ -23,6 +23,9 @@
 1. `model.InitDB()` — 初始化 SQLite/GORM。
 2. `router.SetupRouter()` — 启动 Gin 服务（`go r.Run(":48596")`，后台 goroutine）。
 3. `application.New(...).Run()` — 创建主窗口、托盘并阻塞运行，内嵌 `frontend/dist`。
+
+系统托盘只保留启动调度器、停止调度器和退出。`SchedulerService` 在全局调度器状态变化时通知
+`main.go`，同步启动/停止菜单项的可用状态，避免运行态重复启动或停止态无效停止。
 
 前端同时通过两条通道与后端通信：
 

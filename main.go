@@ -104,53 +104,49 @@ func main() {
 		systemTray.SetIcon(build.AppIcon)
 	}
 
-	systemTray.AttachWindow(mainWindow).WindowOffset(2).SetMenu(buildTrayMenu(wailsApp, mainWindow, settings.Language))
+	systemTray.AttachWindow(mainWindow).WindowOffset(2).SetMenu(buildTrayMenu(wailsApp, settings.Language))
 
 	if err := wailsApp.Run(); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func buildTrayMenu(wailsApp *application.App, window application.Window, language string) *application.Menu {
+func buildTrayMenu(wailsApp *application.App, language string) *application.Menu {
 	labels := map[string]string{
-		"show":     "Show DaCapo",
-		"hide":     "Hide Window",
-		"settings": "Settings",
-		"run":      "Run All Ready",
-		"stop":     "Stop Scheduler",
-		"quit":     "Quit DaCapo",
+		"start": "Start Scheduler",
+		"stop":  "Stop Scheduler",
+		"quit":  "Quit",
 	}
 	if language == "zh-CN" {
 		labels = map[string]string{
-			"show":     "显示 DaCapo",
-			"hide":     "隐藏窗口",
-			"settings": "设置",
-			"run":      "运行全部就绪实例",
-			"stop":     "停止调度器",
-			"quit":     "退出 DaCapo",
+			"start": "启动调度器",
+			"stop":  "停止调度器",
+			"quit":  "退出",
 		}
 	}
 
 	menu := wailsApp.NewMenu()
-	menu.Add(labels["show"]).OnClick(func(_ *application.Context) {
-		window.Show().Focus()
+	startItem := menu.Add(labels["start"])
+	stopItem := menu.Add(labels["stop"])
+	quitItem := menu.Add(labels["quit"])
+
+	schedulerService := service.GetServiceManager().SchedulerService()
+	setRunning := func(running bool) {
+		startItem.SetEnabled(!running)
+		stopItem.SetEnabled(running)
+	}
+	setRunning(false)
+	schedulerService.SetRunningChangeHandler(setRunning)
+
+	startItem.OnClick(func(_ *application.Context) {
+		setRunning(true)
+		go schedulerService.StartAll()
 	})
-	menu.Add(labels["hide"]).OnClick(func(_ *application.Context) {
-		window.Hide()
+	stopItem.OnClick(func(_ *application.Context) {
+		setRunning(false)
+		go schedulerService.StopAll()
 	})
-	menu.Add(labels["settings"]).OnClick(func(_ *application.Context) {
-		window.Show().Focus()
-		wailsApp.Event.Emit("tray:open-settings")
-	})
-	menu.AddSeparator()
-	menu.Add(labels["run"]).OnClick(func(_ *application.Context) {
-		go service.GetServiceManager().SchedulerService().StartAll()
-	})
-	menu.Add(labels["stop"]).OnClick(func(_ *application.Context) {
-		go service.GetServiceManager().SchedulerService().StopAll()
-	})
-	menu.AddSeparator()
-	menu.Add(labels["quit"]).OnClick(func(_ *application.Context) {
+	quitItem.OnClick(func(_ *application.Context) {
 		wailsApp.Quit()
 	})
 	return menu

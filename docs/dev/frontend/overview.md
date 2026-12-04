@@ -30,8 +30,8 @@ bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
   调度消息（`state`/`queue`/`log`/`file_change`/`instances_changed`）进入 store；
   应用更新消息（`update_*`/`restart`/`upgrade`）按 `type` 分发给更新状态机。断线后 5 秒重连。
 - **Wails 绑定**：`frontend/bindings/dacapo/backend/app` 提供 `GetVersion`、`GetAccessToken`、
-  `SelectDir`/`SelectFile`、`OpenFileExplorer`；`@wailsio/runtime` 用于打开外部链接和监听
-  `tray:open-settings`（托盘菜单的"设置"项）。系统托盘由 Go 侧创建。
+  `SelectDir`/`SelectFile`、`OpenFileExplorer`；`@wailsio/runtime` 用于打开外部链接。
+  系统托盘由 Go 侧创建。
 
 `createBackend()` 决定使用哪种后端：在 Wails 内先取访问令牌再探测 Gin；浏览器里后端不可达、
 或 URL 带 `?demo` 时回退到 `lib/mock.ts` 的演示后端，界面可脱离 DaCapo 预览。
