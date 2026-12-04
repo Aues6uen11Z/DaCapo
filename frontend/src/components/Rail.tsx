@@ -131,7 +131,7 @@ export function Rail() {
         )}
         <Tooltip label={schedulerLabel} side="right">
           <motion.button
-            type="button" data-scheduler aria-label={schedulerLabel} title={schedulerLabel}
+            type="button" data-scheduler aria-label={schedulerLabel}
             disabled={pending || busy || !order.length} onClick={onToggle}
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.92, y: 0 }} transition={spring}

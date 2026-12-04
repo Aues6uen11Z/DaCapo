@@ -10,7 +10,7 @@ The structure is:
 
 ## Mac
 
-The `darwin` directory holds the bundle metadata, launcher and macOS-only icon. `appicon.png` is embedded for the Dock; the generated `icons.icns` is used by Finder.
+The `darwin` directory holds the bundle metadata, launcher and macOS-only icon. The `build` Go package embeds `darwin/appicon.png` for the Dock on macOS and `build/appicon.png` on other platforms. Finder uses the generated `darwin/icons.icns`.
 
 From the repository root on a Mac with Xcode Command Line Tools installed:
 

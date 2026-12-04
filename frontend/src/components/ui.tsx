@@ -261,6 +261,8 @@ export function Tooltip({ label, side = "top", children, delay = 420 }: { label:
     fn();
   };
   const child = cloneElement(children as ReactElement<Record<string, unknown>>, {
+    // The custom tooltip replaces the browser's native title popup.
+    title: undefined,
     ref: (el: HTMLElement | null) => {
       ref.current = el;
       if (typeof childRef === "function") childRef(el);
@@ -276,6 +278,7 @@ export function Tooltip({ label, side = "top", children, delay = 420 }: { label:
         <AnimatePresence>
           {open && pos && (
             <motion.div
+              role="tooltip"
               className="pointer-events-none fixed z-[200]"
               style={{ left: pos.left, top: pos.top, translateX: pos.x, translateY: pos.y }}
               initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }}

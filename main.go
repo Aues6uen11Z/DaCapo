@@ -6,6 +6,7 @@ import (
 	"dacapo/backend/router"
 	"dacapo/backend/service"
 	"dacapo/backend/utils"
+	"dacapo/build"
 	"embed"
 	"log"
 	"runtime"
@@ -43,7 +44,7 @@ func main() {
 	wailsApp := application.New(application.Options{
 		Name:        "DaCapo",
 		Description: "A graphical script manager driven by configuration files",
-		Icon:        icon,
+		Icon:        build.AppIcon,
 		Services: []application.Service{
 			application.NewService(appInstance),
 		},
@@ -100,7 +101,7 @@ func main() {
 	if runtime.GOOS == "darwin" {
 		systemTray.SetTemplateIcon(icons.SystrayMacTemplate)
 	} else {
-		systemTray.SetIcon(icon)
+		systemTray.SetIcon(build.AppIcon)
 	}
 
 	systemTray.AttachWindow(mainWindow).WindowOffset(2).SetMenu(buildTrayMenu(wailsApp, mainWindow, settings.Language))
