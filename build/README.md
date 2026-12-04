@@ -10,26 +10,29 @@ The structure is:
 
 ## Mac
 
-The `darwin` directory holds files specific to Mac builds.
-These may be customised and used as part of the build. To return these files to the default state, simply delete them
-and
-build with `wails build`.
+The `darwin` directory holds the bundle metadata, launcher and macOS-only icon. `appicon.png` is embedded for the Dock; the generated `icons.icns` is used by Finder.
 
-The directory contains the following files:
+From the repository root on a Mac with Xcode Command Line Tools installed:
 
-- `Info.plist` - the main plist file used for Mac builds. It is used when building using `wails build`.
-- `Info.dev.plist` - same as the main plist file but used when building using `wails dev`.
+```sh
+(cd frontend && npm ci && npm run build)
+bash build/darwin/package.sh 1.2.3
+```
+
+This produces `build/bin/DaCapo-v1.2.3-macOS-universal.zip` containing an Apple Silicon / Intel `DaCapo.app`. The release workflow builds and uploads the ZIP as an Actions artifact, then attaches it to the matching GitHub Release. The bundle is ad-hoc signed, not Developer ID signed or notarized.
+
+The packaged launcher keeps relative runtime data in `~/Library/Application Support/DaCapo`. To update, quit DaCapo and replace the **whole** `.app` with the unpacked new one. Replacing the bundle does not change data in that directory. Older development builds that ran from the repository will not have their data migrated automatically. The Windows executable updater is not used on macOS.
 
 ## Windows
 
-The `windows` directory contains the manifest and rc files used when building with `wails build`.
+The `windows` directory contains the manifest and rc files used when building with `wails3 build`.
 These may be customised for your application. To return these files to the default state, simply delete them and
-build with `wails build`.
+build with `wails3 build`.
 
-- `icon.ico` - The icon used for the application. This is used when building using `wails build`. If you wish to
+- `icon.ico` - The icon used for the application. This is used when building using `wails3 build`. If you wish to
   use a different icon, simply replace this file with your own. If it is missing, a new `icon.ico` file
   will be created using the `appicon.png` file in the build directory.
-- `installer/*` - The files used to create the Windows installer. These are used when building using `wails build`.
+- `installer/*` - The files used to create the Windows installer. These are used when building using `wails3 build`.
 - `info.json` - Application details used for Windows builds. The data here will be used by the Windows installer,
   as well as the application itself (right click the exe -> properties -> details)
 - `wails.exe.manifest` - The main application manifest file.

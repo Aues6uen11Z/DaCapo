@@ -9,6 +9,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// broadcastInstancesChanged notifies WebSocket clients that the instance set
+// changed, so instances created or deleted through the API show up without a reload.
+func broadcastInstancesChanged() {
+	utils.GetWSManager().BroadcastJSON(model.RspUpdateMessage{Type: "instances_changed"})
+}
+
 func CreateIstFromLocal(c *gin.Context) {
 	var req model.ReqFromLocal
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -28,6 +34,7 @@ func CreateIstFromLocal(c *gin.Context) {
 		return
 	}
 
+	broadcastInstancesChanged()
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,
 		"message": model.StatusSuccess.Message,
@@ -54,6 +61,7 @@ func CreateIstFromTemplate(c *gin.Context) {
 		return
 	}
 
+	broadcastInstancesChanged()
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,
 		"message": model.StatusSuccess.Message,
@@ -80,6 +88,7 @@ func CreateIstFromRemote(c *gin.Context) {
 		return
 	}
 
+	broadcastInstancesChanged()
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,
 		"message": model.StatusSuccess.Message,
@@ -237,6 +246,7 @@ func DeleteInstance(c *gin.Context) {
 		return
 	}
 
+	broadcastInstancesChanged()
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,
 		"message": model.StatusSuccess.Message,

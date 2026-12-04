@@ -1,41 +1,19 @@
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownToLine, Copy, Ellipsis, Eraser, ExternalLink, FileText, ListFilter, Search, X } from "lucide-react";
 import { useApp, useT } from "@/store/app";
-import { logLevel, tokenizeLog } from "@/lib/logHighlight";
+import { logSeverity } from "@/lib/logSeverity";
 import { Card, IconButton, Popover, Segmented } from "./ui";
 import { cn } from "@/utils/cn";
 
 const EMPTY: string[] = [];
-const ENTRY = /^((?:\d{4}-\d{2}-\d{2}[ T])?(\d{2}:\d{2}:\d{2})(?:[.,]\d+)?)\s*\|\s*([A-Z][A-Z_]+)\s*\| ?(.*)$/s;
 type Level = "all" | "warn" | "error";
 
-function parseEntry(text: string) {
-  const entry = ENTRY.exec(text);
-  if (!entry) return { message: text, severity: logLevel(text), fullTime: "", time: "", label: "" };
-  const [, fullTime, time, label, message] = entry;
-  const severity = /^(OK|SUCCESS)$/.test(label) ? "success" : logLevel(label);
-  return { fullTime, time, label: label === "WARNING" ? "WARN" : label, message, severity };
-}
-
 const Line = memo(function Line({ text, query }: { text: string; query: string }) {
-  const entry = useMemo(() => parseEntry(text), [text]);
-  const tokens = useMemo(() => tokenizeLog(entry.message), [entry.message]);
-  const backend = useApp((s) => s.backend);
-  const mark = (text: string) => {
-    const index = query ? text.toLowerCase().indexOf(query) : -1;
-    if (index < 0) return text;
-    return <>{text.slice(0, index)}<mark className="rounded-sm bg-accent-soft text-fg">{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>;
-  };
+  const index = query ? text.toLowerCase().indexOf(query) : -1;
   return (
-    <div data-log-row className="log-grid selectable min-h-[23px] items-baseline py-[3px] leading-[17px] log-row-in transition-colors duration-150 hover:bg-accent/[0.05] dark:hover:bg-accent/[0.07]">
-      <span className="text-fg-3" title={entry.fullTime}>{entry.time}</span>
-      <span className={cn("truncate text-[11px] font-semibold tracking-[0.03em] text-fg-3 max-[700px]:text-[10px]", `log-lvl-${entry.severity}`)}>{entry.label}</span>
-      <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {tokens.length === 0 ? "\u00a0" : tokens.map((token, i) => token.link ? (
-          <a key={i} className={token.cls} href={token.text} onClick={(event) => { event.preventDefault(); backend?.openURL(token.text); }}>{mark(token.text)}</a>
-        ) : <span key={i} className={token.cls}>{mark(token.text)}</span>)}
-      </span>
+    <div data-log-row className="log-row selectable min-h-[23px] whitespace-pre-wrap py-[3px] leading-[17px] [overflow-wrap:anywhere] log-row-in transition-colors duration-150 hover:bg-accent/[0.05] dark:hover:bg-accent/[0.07]">
+      {index < 0 ? text : <>{text.slice(0, index)}<mark className="rounded-sm bg-accent-soft text-fg">{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>}
     </div>
   );
 });
@@ -60,19 +38,16 @@ export function LogPanel({ inst }: { inst: string }) {
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const term = query.trim().toLowerCase();
 
-  const filtered = useMemo(() => {
-    const rows = [];
-    for (let i = 0; i < logs.length; i++) {
-      const text = logs[i];
-      if (term && !text.toLowerCase().includes(term)) continue;
-      if (level !== "all") {
-        const { severity } = parseEntry(text);
-        if (severity !== "error" && (level === "error" || severity !== "warn")) continue;
-      }
-      rows.push({ i, text });
-    }
-    return rows;
-  }, [logs, level, term]);
+  const entries = useMemo(() => logs.map((text, i) => ({ i, text, severity: logSeverity(text) })), [logs]);
+  const hasSeverity = entries.some(({ severity }) => severity !== undefined);
+  const activeLevel = hasSeverity ? level : "all";
+  const filtered = useMemo(() => entries.filter(({ text, severity }) =>
+    (!term || text.toLowerCase().includes(term)) && (activeLevel === "all" || severity === activeLevel),
+  ), [entries, activeLevel, term]);
+
+  useEffect(() => {
+    if (!hasSeverity) setLevel("all");
+  }, [hasSeverity]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -121,14 +96,18 @@ export function LogPanel({ inst }: { inst: string }) {
         <div className="flex h-[50px] items-center gap-2.5">
           <FileText size={17} strokeWidth={1.85} className="card-icon shrink-0 text-fg" />
           <h2 id={`${id}-title`} className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.02em] text-fg">{t("home.logs")}</h2>
-          <Segmented size="sm" value={level} onChange={setLevel} className="log-wide" options={levelOptions} label={t("home.severity")} />
-          <label className={cn("log-compact relative grid size-7 cursor-pointer place-items-center rounded-lg text-fg-2 transition-colors hover:bg-accent-soft hover:text-accent-strong focus-within:ring-2 focus-within:ring-accent/30", level !== "all" && "bg-accent-soft text-accent-strong")} title={t("home.severity")}>
-            <ListFilter size={15} strokeWidth={1.75} />
-            <select value={level} onChange={(event) => setLevel(event.target.value as Level)} aria-label={t("home.severity")} className="absolute inset-0 cursor-pointer opacity-0">
-              {levelOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <span className="log-wide mx-0.5 h-4 w-px bg-line" />
+          {hasSeverity && (
+            <>
+              <Segmented size="sm" value={activeLevel} onChange={setLevel} className="log-wide" options={levelOptions} label={t("home.severity")} />
+              <label className={cn("log-compact relative grid size-7 cursor-pointer place-items-center rounded-lg text-fg-2 transition-colors hover:bg-accent-soft hover:text-accent-strong focus-within:ring-2 focus-within:ring-accent/30", activeLevel !== "all" && "bg-accent-soft text-accent-strong")} title={t("home.severity")}>
+                <ListFilter size={15} strokeWidth={1.75} />
+                <select value={activeLevel} onChange={(event) => setLevel(event.target.value as Level)} aria-label={t("home.severity")} className="absolute inset-0 cursor-pointer opacity-0">
+                  {levelOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <span className="log-wide mx-0.5 h-4 w-px bg-line" />
+            </>
+          )}
           <div className="flex shrink-0 items-center gap-0.5">
             <IconButton tip={t("home.filter")} onClick={() => { if (searchOpen) setQuery(""); setSearchOpen(!searchOpen); }} aria-expanded={searchOpen} active={searchOpen}><Search size={15} strokeWidth={1.75} /></IconButton>
             <IconButton tip={t("home.copy")} onClick={copy} className="log-wide" disabled={!filtered.length}><Copy size={14} strokeWidth={1.75} /></IconButton>
@@ -161,10 +140,10 @@ export function LogPanel({ inst }: { inst: string }) {
           aria-label={t("home.logs")}
         >
           {filtered.map(({ text, i }) => <Line key={i} text={text} query={term} />)}
-          {filtered.length === 0 && (
+          {logs.length > 0 && filtered.length === 0 && (
             <div className="flex h-full min-h-20 flex-col items-center justify-center gap-2 px-3 text-center font-sans text-[12.5px] text-fg-3">
               <FileText size={22} strokeWidth={1.35} />
-              {t(logs.length ? "home.noMatches" : "home.emptyLog")}
+              {t("home.noMatches")}
             </div>
           )}
         </div>

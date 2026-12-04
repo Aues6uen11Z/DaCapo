@@ -115,7 +115,7 @@ func (s *InstanceService) CreateFromRemote(req model.ReqFromRemote) (model.Statu
 	// 1. Clone the repository
 	repoName := s.getRepoName(req.URL)
 	utils.Logger.Infof("[%s]: Cloning repository from %s", req.InstanceName, req.URL)
-	if err := gitClone(req.URL, req.LocalPath, req.Branch); err != nil {
+	if err := utils.GitClone(req.URL, req.LocalPath, req.Branch); err != nil {
 		utils.Logger.Errorf("[%s]: Failed to clone repository: %v", req.InstanceName, err)
 		return model.StatusGit, err
 	}

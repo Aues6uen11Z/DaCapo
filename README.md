@@ -48,9 +48,9 @@
 
 #### 从源码构建
 
-1. 按照[安装说明](https://wails.io/docs/gettingstarted/installation/)准备好Go、NPM、WebView2、Wails等依赖，直至`wails doctor`命令显示一切就绪。
+1. 按照[安装说明](https://v3.wails.io/getting-started/installation/)准备好Go、NPM、WebView2、Wails等依赖，直至`wails3 doctor`命令显示一切就绪。
 2. 克隆本项目。
-3. 在根目录执行`wails build`。
+3. 在根目录执行`wails3 build`。
 
 ## 相关项目
 

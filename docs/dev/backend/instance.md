@@ -1,6 +1,6 @@
 # 实例生命周期
 
-> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/service/instance.go`、`backend/service/tools.go`、`backend/platform/process_windows.go`、`backend/platform/process_other.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/service/instance.go`
 
 ## 状态机
 
@@ -52,8 +52,8 @@ type TaskManager struct {
 2. 若 `Status == updating` 直接返回，不启动。
 3. 清空 `LastError`，置 `running`，广播状态与队列。
 4. 循环 `tm.SwitchRun()` 从 `Waiting` 取下一个任务：
-   - 任务命令若以 `py ` 开头，替换为虚拟环境的 python（`service.getVenvPython`）。
-   - `RunCommand(tm, cmd, workDir)` 执行，stdout/stderr 流式处理后广播为 `log`。Windows 创建任务进程时禁用新控制台；Linux/macOS 使用默认子进程属性。
+   - 任务命令若以 `py ` 开头，替换为虚拟环境的 python（`utils.GetVenvPython`）。
+   - `RunCommand(tm, cmd, workDir)` 执行，stdout/stderr 流式处理后广播为 `log`。
    - 出错 -> `stopOne(name, err)` 置 `failed`，存 `LastError`，广播错误日志，返回。
    - 手动停止（`ErrManualStop`）-> 直接返回，不改状态（停止状态由 stopOne 的手动分支处理）。
 5. 队列清空后置 `pending`。

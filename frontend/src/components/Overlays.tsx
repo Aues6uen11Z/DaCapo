@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, CircleCheck, Plus } from "lucide-react";
 import { useApp, useT } from "@/store/app";
 import { Button, Spinner, spring } from "./ui";
-import { AppMark, MoonMark, StarGlint } from "./brand";
+import { Logo, StarGlint } from "./brand";
 import { cn } from "@/utils/cn";
 
 /* ───────── Toaster: a capsule that grows out of the top edge ───────── */
@@ -11,7 +11,7 @@ export function Toaster() {
   const toasts = useApp((s) => s.toasts);
   const dismiss = useApp((s) => s.dismissToast);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-3 z-[150] flex flex-col items-center gap-2">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-12 z-[150] flex flex-col items-center gap-2">
       <AnimatePresence initial={false}>
         {toasts.map((x) => (
           <motion.div
@@ -49,7 +49,6 @@ export function AppUpdateDialog() {
   const toast = useApp((s) => s.toast);
   const phase = u.phase;
   const pct = Math.round((u.progress || 0) * 100);
-  const C = 2 * Math.PI * 46;
   const id = useId();
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -85,15 +84,8 @@ export function AppUpdateDialog() {
           <div className="absolute inset-0 bg-[#1a1524]/25 backdrop-blur-[6px]" />
           <motion.div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} initial={{ scale: 0.92, y: 12, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} transition={{ type: "spring", stiffness: 380, damping: 30 }}
             className="relative w-[360px] rounded-[22px] border border-line bg-elevated p-6 text-center shadow-pop backdrop-blur-3xl">
-            <div className="relative mx-auto mb-3 h-[96px] w-[96px]">
-              <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
-                <defs><linearGradient id="upg" x1="0" x2="1"><stop offset="0" stopColor="var(--iris)" /><stop offset="1" stopColor="var(--star)" /></linearGradient></defs>
-                <circle cx="50" cy="50" r="46" fill="none" stroke="var(--line-strong)" strokeWidth="2" />
-                {phase === "progress" && (
-                  <motion.circle cx="50" cy="50" r="46" fill="none" stroke="url(#upg)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} animate={{ strokeDashoffset: C * (1 - (u.progress || 0)) }} transition={spring} />
-                )}
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center"><MoonMark size={64} /></div>
+            <div className="mx-auto mb-3 flex h-[96px] w-[96px] items-center justify-center">
+              <Logo size={64} />
             </div>
             <h2 id={id} className="text-[16px] font-semibold">{title}</h2>
             {phase === "progress" && <div role="progressbar" aria-labelledby={id} aria-valuenow={pct} className="tabular mt-0.5 text-[24px] font-semibold tracking-tight text-fg">{pct}%</div>}
@@ -125,15 +117,8 @@ export function Welcome() {
         transition={{ duration: 0.6, ease }}
       >
         <span aria-hidden="true" className="welcome-glow pointer-events-none" />
-        <motion.span
-          aria-hidden="true"
-          className="welcome-orbit pointer-events-none"
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.25, duration: 0.8, ease }}
-        />
         <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
-          <AppMark className="relative size-16 rounded-[18px]" />
+          <Logo size={64} className="relative" />
         </motion.div>
       </motion.div>
       <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, ...spring }} className="mt-8 text-[34px] font-semibold tracking-[-0.04em]">
@@ -144,16 +129,6 @@ export function Welcome() {
       </motion.p>
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24, ...spring }} className="mt-6 flex flex-col items-center gap-3">
         <Button variant="primary" className="h-9 px-5 text-[13.5px]" icon={<Plus size={16} />} onClick={() => openSettings("instance", true)}>{t("welcome.cta")}</Button>
-      </motion.div>
-      <motion.div
-        aria-hidden="true"
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7, duration: 0.8 }}
-        className="welcome-kicker mt-10 flex items-center gap-3 text-[10px] font-medium text-fg-3/70"
-        title="Da capo al fine — from the beginning, to the Fine."
-      >
-        <span className="h-px w-8 bg-linear-to-r from-transparent to-line-strong" />
-        D.C. AL FINE
-        <span className="h-px w-8 bg-linear-to-l from-transparent to-line-strong" />
       </motion.div>
     </div>
   );
@@ -172,14 +147,7 @@ export function Splash() {
     >
       <motion.div className="relative" initial={{ opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }}>
         <span aria-hidden="true" className="welcome-glow pointer-events-none" />
-        <svg aria-hidden="true" viewBox="0 0 100 100" className="pointer-events-none absolute -inset-4 size-[calc(100%+2rem)] -rotate-90 text-accent">
-          <motion.circle
-            cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="0.8" strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 0.45 }}
-            transition={{ duration: 1.1, ease }}
-          />
-        </svg>
-        <AppMark className="relative size-14 rounded-[16px]" />
+        <Logo size={56} className="relative" />
       </motion.div>
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.4, ease }} className="mt-6 text-[21px] font-[690] tracking-[-0.05em] text-fg">
         DaCapo

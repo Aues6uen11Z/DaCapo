@@ -2,6 +2,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Only the window gutters and the non-macOS title bar are draggable. */
+.title-bar-drag { --wails-draggable: drag; -webkit-app-region: drag; }
+.no-drag { --wails-draggable: no-drag; -webkit-app-region: no-drag; }
+:root {
+  --windows-title-height: 20px;
+  /* Keep the macOS rail clear of the native buttons before measuring them. */
+  --traffic-lights-bottom: 33px;
+}
+
 /* Keep visibility outside the opening animation so cancellation can still fade out. */
 .light-wing {
   mask-image: linear-gradient(to right, transparent, #000 20px);
@@ -319,14 +328,6 @@ button:not(:disabled), a {
 .reduce-motion .status-star-halo, .reduce-motion .status-star-cross, .reduce-motion .demo-tag::before { opacity: 0 !important; }
 .reduce-motion .status-star-core { transform: none !important; }
 
-.app-brand-icon {
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: linear-gradient(160deg, #2e2e35, #151518);
-  box-shadow: inset 0 1px 0 #ffffff24, 0 1px 2px #0000002e, 0 8px 16px -10px #00000066;
-}
-
 /* Running, and only running, gets the full pink-violet light. */
 .dot-live {
   background: linear-gradient(135deg, var(--pink), var(--accent));
@@ -443,12 +444,7 @@ button:not(:disabled), a {
   from { opacity: 0.45; transform: translateY(-1px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.log-grid {
-  display: grid;
-  grid-template-columns: 78px 54px minmax(0, 1fr);
-  column-gap: 10px;
-  padding-inline: 12px;
-}
+.log-row { padding-inline: 12px; }
 
 @container logs (max-width: 470px) {
   .log-wide { display: none !important; }
@@ -459,11 +455,7 @@ button:not(:disabled), a {
 }
 
 @container logs (max-width: 360px) {
-  .log-grid {
-    grid-template-columns: 64px 46px minmax(0, 1fr);
-    column-gap: 6px;
-    padding-inline: 10px;
-  }
+  .log-row { padding-inline: 10px; }
 }
 
 .settings-content { container: settings / inline-size; }
@@ -475,24 +467,6 @@ button:not(:disabled), a {
   .settings-source button { padding-inline: 4px; font-size: 11.5px; }
   .settings-pane-title { align-items: flex-start; }
 }
-
-/* Logs stay ink on a quiet well; only warnings, errors and paths take colour. */
-.log-lvl-info, .log-info { color: var(--fg-2); }
-.log-lvl-warn, .log-warn { color: var(--warn); }
-.log-lvl-error, .log-error { color: var(--err); }
-.log-lvl-success, .log-success { color: var(--ok); }
-.log-lvl-debug, .log-debug { color: var(--fg-3); }
-.log-time { color: var(--fg-3); }
-.log-error { font-weight: 600; }
-.log-path { color: var(--info); }
-.log-url { color: var(--info); text-decoration: underline; text-underline-offset: 2px; }
-.log-number, .log-string { color: var(--fg); }
-.log-true { color: var(--ok); }
-.log-false { color: var(--err); }
-.log-none { color: var(--fg-3); font-style: italic; }
-.log-muted { color: var(--fg-3); }
-.log-bracket { color: var(--fg-2); font-weight: 600; }
-
 
 /* ───────── Finality details ───────── */
 
@@ -561,38 +535,7 @@ button:not(:disabled), a {
   to { transform: translateX(260%); }
 }
 
-/* Brand star twinkles occasionally, never constantly. */
-.mark-star {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mark-twinkle 4.8s ease-in-out infinite;
-}
-@keyframes mark-twinkle {
-  0%, 70%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
-  78% { transform: scale(0.55) rotate(45deg); opacity: 0.7; }
-  86% { transform: scale(1.25) rotate(90deg); opacity: 1; }
-}
-
-/* Welcome: one slow floating orbit around the mark. */
-.welcome-orbit {
-  position: absolute;
-  inset: -18px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-  animation: ring-spin 24s linear infinite;
-}
-.welcome-orbit::before {
-  content: "";
-  position: absolute;
-  top: -3px;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
-  border-radius: 99px;
-  background: linear-gradient(135deg, var(--pink), var(--accent));
-  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pink) 60%, transparent);
-}
+/* Welcome: a soft glow behind the mark. */
 .welcome-glow {
   position: absolute;
   inset: -60px;
@@ -604,10 +547,6 @@ button:not(:disabled), a {
 @keyframes glow-breathe {
   0%, 100% { opacity: 0.7; transform: scale(0.96); }
   50% { opacity: 1; transform: scale(1.04); }
-}
-.welcome-kicker {
-  letter-spacing: 0.5em;
-  padding-left: 0.5em;
 }
 
 /* Count badge pops softly when its number changes. */

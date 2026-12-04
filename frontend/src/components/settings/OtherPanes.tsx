@@ -6,8 +6,9 @@ import {
 } from "lucide-react";
 import { useApp, useT, type Theme } from "@/store/app";
 import { describeCron, validateCron } from "@/lib/cron";
+import { platform } from "@/lib/platform";
 import { Button, IconButton, Segmented, Select, Spinner, Stepper, Switch, TextField } from "../ui";
-import { AppMark, StarGlint } from "../brand";
+import { Logo, StarGlint } from "../brand";
 import { ChoiceCard, Group, PaneTitle, SRow } from "./parts";
 import { cn } from "@/utils/cn";
 
@@ -43,6 +44,9 @@ export function SchedulerPane() {
       <Group title={t("settings.startup")}>
         <SRow label={t("settings.runOnStartup")} desc={t("settings.runOnStartupDesc")}>
           <Switch label={t("settings.runOnStartup")} checked={s.runOnStartup} onChange={(v) => save({ runOnStartup: v })} />
+        </SRow>
+        <SRow label={t("settings.autoStart")} desc={t("settings.autoStartDesc")}>
+          <Switch label={t("settings.autoStart")} checked={s.autoStart} onChange={(v) => save({ autoStart: v })} />
         </SRow>
         <SRow label={t("settings.schedulerCron")} desc={t("settings.schedulerCronDesc")} dim={s.runOnStartup} stack>
           <CronField label={t("settings.schedulerCron")} value={s.schedulerCron} disabled={s.runOnStartup} onSave={(v) => save({ schedulerCron: v })} />
@@ -136,10 +140,22 @@ export function GeneralPane() {
   const setReduce = useApp((x) => x.setReduceMotion);
   const backend = useApp((x) => x.backend);
   const toast = useApp((x) => x.toast);
+  const save = useApp((x) => x.saveSettings);
+  const listenRemote = useApp((x) => x.settings.listenRemote);
+  const token = useApp((x) => x.settings.accessToken);
+  const [tokenDraft, setTokenDraft] = useState(token);
+  const [showToken, setShowToken] = useState(false);
+  useEffect(() => setTokenDraft(token), [token]);
   const openLogs = async () => {
     if (backend?.mode === "demo") { toast("info", t("home.folderDemo")); return; }
     try { await backend?.openFileExplorer(".", "logs", ""); }
     catch { toast("error", t("home.folderFailed")); }
+  };
+  // The backend refuses LAN mode without a token; catch it here so the switch
+  // stays put and the reason is obvious.
+  const setListenRemote = (v: boolean) => {
+    if (v && !token.trim()) { toast("error", t("settings.accessTokenRequired")); return; }
+    save({ listenRemote: v });
   };
   return (
     <div>
@@ -162,6 +178,18 @@ export function GeneralPane() {
           <Switch label={t("settings.motion")} checked={reduce} onChange={setReduce} />
         </SRow>
       </Group>
+      <Group title={t("settings.network")} footer={listenRemote ? t("settings.accessTokenHelp") : undefined}>
+        <SRow label={t("settings.listenRange")} desc={t("settings.listenRangeDesc")} stack>
+          <Segmented label={t("settings.listenRange")} value={listenRemote ? "lan" : "local"} onChange={(v) => setListenRemote(v === "lan")} options={[
+            { value: "local", label: t("settings.listenLocal") }, { value: "lan", label: t("settings.listenLan") },
+          ]} />
+        </SRow>
+        <SRow label={t("settings.accessToken")} desc={t("settings.accessTokenDesc")} stack className="before:absolute before:left-3.5 before:right-0 before:top-0 before:h-px before:bg-line">
+          <TextField label={t("settings.accessToken")} className="w-[248px] max-w-full" mono type={showToken ? "text" : "password"} value={tokenDraft} onChange={setTokenDraft} placeholder={t("settings.accessTokenDesc")}
+            onCommit={(x) => x !== token && save({ accessToken: x })} prefix={<KeyRound size={14} />}
+            suffix={<IconButton size="sm" tip={t(showToken ? "settings.hideToken" : "settings.showToken")} onClick={() => setShowToken((p) => !p)}>{showToken ? <EyeOff size={14} /> : <Eye size={14} />}</IconButton>} />
+        </SRow>
+      </Group>
       <Group>
         <SRow label={t("settings.log")} desc={t("settings.logDesc")}>
           <Button size="sm" icon={<FolderOpen size={14} />} onClick={openLogs}>{t("settings.openLog")}</Button>
@@ -177,6 +205,7 @@ export function AboutPane() {
   const check = useApp((x) => x.checkForAppUpdates);
   const backend = useApp((x) => x.backend);
   const status = u.status;
+  const os = platform();
   const link = (label: string, url: string, icon: React.ReactNode) => (
     <button type="button" onClick={() => backend?.openURL(url)} className="focus-ring flex min-h-11 w-full items-center gap-2.5 border-b border-line px-3.5 text-left text-[13px] font-medium hover:bg-surface-2">
       <span className="grid size-6 shrink-0 place-items-center text-fg-3">{icon}</span>
@@ -187,7 +216,7 @@ export function AboutPane() {
   return (
     <div>
       <div className="mb-6 flex items-center gap-4 py-1">
-        <AppMark className="size-14 rounded-[16px]" />
+        <Logo size={56} />
         <div className="min-w-0">
           <h3 className="text-[28px] font-[690] leading-tight tracking-[-0.05em]">DaCapo</h3>
           <p className="mt-1 text-[12px] text-fg-3">{t("settings.taglineSub")}</p>
@@ -196,22 +225,28 @@ export function AboutPane() {
       </div>
 
       <Group>
-        <SRow
-          icon={
-            <span className={cn("flex h-8 w-8 items-center justify-center rounded-[9px]",
-              status === "up-to-date" ? "bg-ok/12 text-ok" : status === "available" ? "bg-warn/12 text-warn" : status === "error" ? "bg-err/12 text-err" : "bg-bg-2 text-fg-2")}>
-              {status === "checking" ? <Spinner className="h-4 w-4" /> : status === "up-to-date" ? <CircleCheck size={17} /> : status === "available" ? <Sparkles size={16} /> : status === "error" ? <CircleAlert size={17} /> : <StarGlint size={14} />}
-            </span>
-          }
-          label={status === "checking" ? t("settings.checking") : status === "up-to-date" ? t("settings.upToDate") : status === "available" ? t("settings.updateAvailable") : status === "error" ? t("settings.updateCheckFailed") : t("settings.updateStatusUnknown")}
-          desc={status === "available" && u.latest ? `${u.current} → ${u.latest}` : status === "error" ? u.error : undefined}
-        >
-          {status === "available" ? (
-            <Button size="sm" variant="primary" icon={<Download size={14} />} onClick={() => check(true)}>{t("appUpdate.updateNow")}</Button>
-          ) : (
-            <Button size="sm" loading={status === "checking"} icon={<RefreshCw size={13} />} onClick={() => check(true)}>{t("settings.checkUpdates")}</Button>
-          )}
-        </SRow>
+        {os !== "windows" ? (
+          <SRow label={t("settings.manualUpdate")} desc={t(os === "mac" ? "settings.macUpdateDesc" : "settings.manualUpdateDesc")}>
+            <Button size="sm" icon={<ArrowUpRight size={14} />} onClick={() => backend?.openURL("https://github.com/Aues6uen11Z/DaCapo/releases")}>{t("settings.viewReleases")}</Button>
+          </SRow>
+        ) : (
+          <SRow
+            icon={
+              <span className={cn("flex h-8 w-8 items-center justify-center rounded-[9px]",
+                status === "up-to-date" ? "bg-ok/12 text-ok" : status === "available" ? "bg-warn/12 text-warn" : status === "error" ? "bg-err/12 text-err" : "bg-bg-2 text-fg-2")}>
+                {status === "checking" ? <Spinner className="h-4 w-4" /> : status === "up-to-date" ? <CircleCheck size={17} /> : status === "available" ? <Sparkles size={16} /> : status === "error" ? <CircleAlert size={17} /> : <StarGlint size={14} />}
+              </span>
+            }
+            label={status === "checking" ? t("settings.checking") : status === "up-to-date" ? t("settings.upToDate") : status === "available" ? t("settings.updateAvailable") : status === "error" ? t("settings.updateCheckFailed") : t("settings.updateStatusUnknown")}
+            desc={status === "available" && u.latest ? `${u.current} → ${u.latest}` : status === "error" ? u.error : undefined}
+          >
+            {status === "available" ? (
+              <Button size="sm" variant="primary" icon={<Download size={14} />} onClick={() => check(true)}>{t("appUpdate.updateNow")}</Button>
+            ) : (
+              <Button size="sm" loading={status === "checking"} icon={<RefreshCw size={13} />} onClick={() => check(true)}>{t("settings.checkUpdates")}</Button>
+            )}
+          </SRow>
+        )}
       </Group>
 
       <Group>

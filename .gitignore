@@ -10,6 +10,9 @@ note.md
 settings.yml
 tools
 
+# Superpowers skill workflow artifacts (specs, plans) - not part of product
+docs/superpowers/
+
 
 # Binaries for programs and plugins
 *.exe
@@ -28,3 +31,6 @@ tools
 # vendor/
 
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Go
+
+.task
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe

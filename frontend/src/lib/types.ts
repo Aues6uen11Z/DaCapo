@@ -55,7 +55,7 @@ export interface RspGetInstance {
 }
 
 export interface RspWSMessage {
-  type: "queue" | "log" | "state" | "file_change";
+  type: "queue" | "log" | "state" | "file_change" | "instances_changed";
   instance_name: string;
   content?: string;
   queue?: TaskQueue;
@@ -73,6 +73,12 @@ export interface RspSettings {
   autoActionType: string;
   maxBgConcurrent: number;
   serverChanSendKey: string;
+  /** Listen on 0.0.0.0 instead of 127.0.0.1; requires a non-empty accessToken. */
+  listenRemote: boolean;
+  /** Bearer token for API and WebSocket requests; empty means no auth (local mode). */
+  accessToken: string;
+  /** Register DaCapo to launch at login. */
+  autoStart: boolean;
 }
 
 export interface UpdateProgressData {

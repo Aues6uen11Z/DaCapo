@@ -210,4 +210,3 @@ export function CreatePane({ templates, onCreated }: { templates: string[]; onCr
     </div>
   );
 }
-

@@ -82,6 +82,9 @@ type RspSettings struct {
 	AutoActionType    string `json:"autoActionType"`
 	MaxBgConcurrent   int    `json:"maxBgConcurrent"`
 	ServerChanSendKey string `json:"serverChanSendKey"`
+	ListenRemote      bool   `json:"listenRemote"`
+	AccessToken       string `json:"accessToken"`
+	AutoStart         bool   `json:"autoStart"`
 }
 
 // WebSocket message for app updates

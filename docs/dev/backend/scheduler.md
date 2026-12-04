@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/model/settings.go`、`backend/app/lifecycle.go`、`backend/platform/`
+> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/model/settings.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -63,7 +63,7 @@ type Scheduler struct {
 | `auto_action_type` | `close_app` / `hibernate` / `shutdown` / `none` | 动作类型 |
 | `auto_action_cron` | cron 表达式 | `scheduled` 模式下到点执行 |
 
-`DomReady` 据 `auto_action_type` 选 `closeFunc`（由 `app` 退出 Wails，或调用 `platform.Hibernate` / `platform.Shutdown`；`none` 则为 nil）。休眠命令只在 Windows 上执行；Linux/macOS 会记录提示并跳过。
+`DomReady` 据 `auto_action_type` 选 `closeFunc`（`utils.CloseApp`/`Hibernate`/`Shutdown`，`none` 则为 nil）：
 
 - `trigger == "scheduled"` 且 cron 与 closeFunc 都非空：注册 cron job，到点时**若 `AutoClose` 为真**才执行 `closeFunc()`。
 - `trigger == "scheduler_end"`：把 `closeFunc` 赋给 `scheduler.CloseFunc`，

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { Events } from "@wailsio/runtime";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useApp, useT } from "@/store/app";
+import { inWails } from "@/lib/backend";
 import { Button } from "@/components/ui";
 import { Rail } from "@/components/Rail";
 import { InstanceView } from "@/components/InstanceView";
+import { WindowChrome } from "@/components/TitleBar";
 import { SettingsWindow } from "@/components/settings/SettingsWindow";
 import { AppUpdateDialog, Splash, Toaster, Welcome } from "@/components/Overlays";
 
@@ -65,41 +68,53 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  // The system tray menu's "Settings" entry asks the UI to open the settings window.
+  useEffect(() => {
+    if (!inWails()) return;
+    const off = Events.On("tray:open-settings", () => useApp.getState().openSettings());
+    return () => { off(); };
+  }, []);
 
   if (!home) return (
-    <main className="grid h-full place-items-center text-center">
-      <div>
-        <p className="text-5xl font-semibold">404</p>
-        <h1 className="my-4 text-xl">{t("errors.notFound")}</h1>
-        <Button onClick={() => { window.location.href = `/${window.location.search}#/`; }}>{t("errors.goHome")}</Button>
-      </div>
-    </main>
+    <div className="flex h-full min-h-0 flex-col">
+      <WindowChrome />
+      <main className="grid min-h-0 flex-1 place-items-center text-center">
+        <div>
+          <p className="text-5xl font-semibold">404</p>
+          <h1 className="my-4 text-xl">{t("errors.notFound")}</h1>
+          <Button onClick={() => { window.location.href = `/${window.location.search}#/`; }}>{t("errors.goHome")}</Button>
+        </div>
+      </main>
+    </div>
   );
 
   return (
     <MotionConfig reducedMotion={reduce ? "always" : "user"}>
       <div className="flex h-full min-h-0" inert={dialog || !booted}>
         <Rail />
-        <main className="relative min-w-0 flex-1">
-          <AnimatePresence mode="wait" initial={false}>
-            {booted && (hasInstances && active ? (
-              <motion.div
-                key={active}
-                className="absolute inset-0"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: { duration: 0.09 } }}
-                transition={{ duration: 0.18 }}
-              >
-                <InstanceView inst={active} />
-              </motion.div>
-            ) : (
-              <motion.div key="welcome" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <Welcome />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </main>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <WindowChrome />
+          <main className="relative min-h-0 flex-1">
+            <AnimatePresence mode="wait" initial={false}>
+              {booted && (hasInstances && active ? (
+                <motion.div
+                  key={active}
+                  className="absolute inset-0"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0.09 } }}
+                  transition={{ duration: 0.18 }}
+                >
+                  <InstanceView inst={active} />
+                </motion.div>
+              ) : (
+                <motion.div key="welcome" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <Welcome />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </main>
+        </div>
       </div>
       <SettingsWindow />
       <AppUpdateDialog />

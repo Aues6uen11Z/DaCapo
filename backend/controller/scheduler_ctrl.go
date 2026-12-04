@@ -21,17 +21,16 @@ func CreateWS(c *gin.Context) {
 		utils.Logger.Error("Failed to upgrade websocket: ", err)
 		return
 	}
-	updater := Services.AppUpdaterService()
+	// Create message handler function for app update responses
 	messageHandler := func(msgType string, data map[string]any) {
-		confirmed, ok := data["confirmed"].(bool)
-		if !ok {
-			return
-		}
-		switch msgType {
-		case "update_confirm_response":
-			updater.ConfirmUpgrade(confirmed)
-		case "restart_confirm_response":
-			updater.ConfirmRestart(confirmed)
+		if msgType == "update_confirm_response" {
+			if confirmed, ok := data["confirmed"].(bool); ok {
+				HandleUpdateConfirmation(confirmed)
+			}
+		} else if msgType == "restart_confirm_response" {
+			if confirmed, ok := data["confirmed"].(bool); ok {
+				HandleRestartConfirmation(confirmed)
+			}
 		}
 	}
 

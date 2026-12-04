@@ -16,9 +16,10 @@
 | WebSocket 实时通信、消息类型、广播路径 | [architecture.md](./architecture.md#websocket-实时通信) |
 | 实例状态机、启动/停止/重启 | [backend/instance.md](./backend/instance.md) |
 | 调度器、cron、全部启动、结束后动作 | [backend/scheduler.md](./backend/scheduler.md) |
-| 实例仓库更新、Python 环境和应用自更新 | [backend/updater.md](./backend/updater.md) |
+| 实例更新：git pull / uv venv / 依赖安装 / 模板重解析 | [backend/updater.md](./backend/updater.md) |
 | `template.yaml` / `instance.json` 字段结构 | [config-schema.md](./config-schema.md) |
 | 前端结构、stores/services、与后端通信 | [frontend/overview.md](./frontend/overview.md) |
+| HTTP API：curl 速查、鉴权、WS 事件、OpenAPI 契约来源 | [api.md](./api.md) |
 
 ## 文档清单
 
@@ -30,9 +31,10 @@ docs/dev/
   backend/
     instance.md          实例状态机、TaskManager、StartOne/stopOne
     scheduler.md         Scheduler 单例、cron 注册、StartAll 编排、auto-action
-    updater.md           仓库拉取、Python 环境、模板重解析、应用自更新
+    updater.md           仓库拉取、Python 环境、依赖安装、模板重解析
   frontend/
     overview.md          目录结构、HTTP/WS/Wails 三通道、Zustand store、页面组件
+  api.md                 HTTP API：curl 示例、鉴权、WebSocket 事件、自省契约
 ```
 
 ## 约定

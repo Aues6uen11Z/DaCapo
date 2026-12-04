@@ -7,6 +7,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { Play, Plus, Settings, Square } from "lucide-react";
 import { useApp, useT } from "@/store/app";
+import { platform } from "@/lib/platform";
 import { InstanceGlyph } from "./brand";
 import { Spinner, Tooltip, spring } from "./ui";
 import { cn } from "@/utils/cn";
@@ -82,10 +83,22 @@ export function Rail() {
     finally { setPending(false); }
   };
   const schedulerLabel = busy ? t("rail.busy") : t(running ? "rail.stopScheduler" : "rail.startScheduler");
+  // The rail runs to the top of the frameless window; on macOS the native
+  // traffic lights sit over it (19-79px from the left on macOS 26), so the rail
+  // is widened and the tiles start below them.
+  const os = platform();
+  const mac = os === "mac";
+  const windows = os === "windows";
+  const topPad = mac ? "calc(var(--traffic-lights-bottom) + 10px)" : "10px";
 
   return (
-    <aside aria-label={t("workspace.instances")} data-live={running} className="rail-live relative z-10 flex h-full w-[72px] shrink-0 flex-col border-r border-line bg-rail max-[700px]:w-[60px]">
-      <div className="scroll-quiet relative z-[1] flex-1 overflow-y-auto overflow-x-hidden pb-2 pt-2.5">
+    <aside aria-label={t("workspace.instances")} data-live={running} className={cn("rail-live relative z-10 flex h-full w-[72px] shrink-0 flex-col border-r border-line bg-rail max-[700px]:w-[60px]", mac && "min-[701px]:w-[88px]")}>
+      <div
+        aria-hidden="true"
+        className={cn("title-bar-drag z-[2]", windows ? "relative shrink-0" : "absolute inset-x-0 top-0")}
+        style={{ height: windows ? "var(--windows-title-height)" : topPad }}
+      />
+      <div className="scroll-quiet relative z-[1] flex-1 overflow-y-auto overflow-x-hidden pb-2" style={{ paddingTop: topPad }}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[lockX]} onDragEnd={onDragEnd}>
           <SortableContext items={order} strategy={verticalListSortingStrategy}>
             <div className="rail-tile-list flex flex-col gap-0.5">

@@ -155,7 +155,7 @@ function SortableChip({ id, col, inst, label, enterFrom }: { id: string; col: Co
   );
 }
 
-function DropList({ col, ids, inst, label, empty, entering }: { col: Col; ids: string[]; inst: string; label: (s: string) => string; empty: string; entering: Record<string, number> }) {
+function DropList({ col, ids, inst, label, entering }: { col: Col; ids: string[]; inst: string; label: (s: string) => string; entering: Record<string, number> }) {
   const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: `col:${col}`, data: { col } });
   return (
@@ -163,7 +163,7 @@ function DropList({ col, ids, inst, label, empty, entering }: { col: Col; ids: s
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div className="flex min-h-full flex-col gap-1.5">
           {ids.map((id) => <SortableChip key={id} id={id} col={col} inst={inst} label={label(id)} enterFrom={entering[id] ?? 0} />)}
-          {ids.length === 0 && <div className="py-1 text-[12.5px] text-fg-3">{isOver ? t("home.dropHere") : empty}</div>}
+          {ids.length === 0 && isOver && <div className="py-1 text-[12.5px] text-fg-3">{t("home.dropHere")}</div>}
         </div>
       </SortableContext>
     </div>
@@ -329,7 +329,7 @@ function QueueColumn({ inst }: { inst: string }) {
               <ArrowDown size={16} strokeWidth={1.9} className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-y-px motion-safe:group-focus-visible:translate-y-px" />
             </IconButton>
           </CardHead>
-          <DropList col="waiting" ids={items.waiting} inst={inst} label={label} empty={t("home.emptyWaiting")} entering={entering} />
+          <DropList col="waiting" ids={items.waiting} inst={inst} label={label} entering={entering} />
         </Card>
         <Card className="lift-hover flex min-h-[112px] flex-[1_1_0%] flex-col overflow-hidden max-[700px]:flex-none">
           <CardHead icon={<Ban size={17} strokeWidth={1.85} />} title={t("home.stopped")} count={items.stopped.length}>
@@ -337,7 +337,7 @@ function QueueColumn({ inst }: { inst: string }) {
               <ArrowUp size={16} strokeWidth={1.9} className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-px motion-safe:group-focus-visible:-translate-y-px" />
             </IconButton>
           </CardHead>
-          <DropList col="stopped" ids={items.stopped} inst={inst} label={label} empty={t("home.emptyStopped")} entering={entering} />
+          <DropList col="stopped" ids={items.stopped} inst={inst} label={label} entering={entering} />
         </Card>
         <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
           {activeId ? <TaskRow label={label(activeId)} lifted /> : null}

@@ -1,43 +1,68 @@
-# 前端概览与功能对照
+# 前端概览
 
-> 相关文件：`frontend/src/App.tsx`、`frontend/src/lib/backend.ts`、`frontend/src/store/app.ts`、`frontend/src/components/`、`frontend/vite.config.ts`、`wails.json`
+> 相关文件：`frontend/src/lib/backend.ts`、`frontend/src/store/app.ts`、`frontend/src/App.tsx`、`frontend/src/components/`、`frontend/src/index.css`、`frontend/src/lib/types.ts`、`frontend/src/lib/i18n.ts`、`frontend/vite.config.ts`
 
-React 19 / TypeScript / Vite 7 / Tailwind CSS v4，使用 Zustand 管理工作台状态、Framer Motion 做过渡、dnd-kit 做拖拽。`npm ci` 安装定稿锁文件；Vite 在 `http://localhost:33204` 启动，产出 `frontend/dist/index.html` 供 Wails 内嵌。Windows 发布构建使用 Node 22.12，符合 Vite 的运行要求。
+React 19 + TypeScript + Vite + Tailwind CSS 的单页应用，构建产物由 `vite-plugin-singlefile` 打成单个 `index.html`，内嵌进 Wails 桌面窗口。
+窗口顶部由 `components/TitleBar.tsx` 的 `WindowChrome` 按平台渲染。macOS 保留左上角的原生红黄绿按钮，不再单独绘制标题或背景；内容区顶部留一条透明的拖拽区，实例名显示在侧栏。侧栏通过 `App.TrafficLightRect` 获取按钮下沿，让实例列表从原生按钮下方开始。Windows 使用 20px 高的透明顶部拖拽区，侧栏固定预留同样的高度，实例列表在其下方滚动。不重复显示实例名，右上角的最小化 / 最大化 / 关闭按钮保留 24px 高的点击区域。Linux 保留原有自绘标题栏及右侧窗口按钮。
 
-## 后端契约
+## 目录结构
 
-- HTTP：`http://localhost:48596/api`。`lib/backend.ts` 区分 HTTP 错误与业务 `code !== 0`；`GET /settings` 直接读取设置对象。未改变 Go 路由、字段、文件格式或运行数据。
-- WebSocket：`ws://localhost:48596/api/ws`，单连接、断开后 5 秒重连。`state`、`queue`、`log`、`file_change` 更新 Zustand；`update_*` 独立分发，读取 `data` 或 Go 的 `message`，更新确认及重启确认回发 `{type, data: {confirmed}}`。
-- Wails：`window.go.app.App.GetVersion/SelectDir/SelectFile/OpenFileExplorer` 处理原生功能，`window.runtime.BrowserOpenURL` 打开外链。原生成绑定 `frontend/wailsjs/` 保留。
-- 浏览器后端不可达时进入带标识的演示模式；`?demo` 强制演示且跳过后端探测。桌面端探测失败仍使用真实网关并显示错误。主题和减少动态效果仅保存在本地前端。
+```
+src/
+  components/        TitleBar（自绘标题栏）、Rail（左侧导航）、InstanceView、HomeView、
+                     ConfigView、LogPanel、Overlays（Toaster / 更新弹窗 / Welcome / Splash）、StarTrail、brand、ui
+  components/settings/  设置窗口：InstancesPane / CreatePane、SchedulerPane、NotificationPane、
+                     GeneralPane、AboutPane
+  lib/               backend.ts（后端网关）、mock.ts（演示后端）、i18n.ts、cron.ts、
+                     logHighlight.ts、types.ts
+  store/app.ts       Zustand 全局状态
+  utils/cn.ts        className 工具
+bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
+```
 
-## 功能对照
+## 与后端通信
 
-新版路径相对 `frontend/src/`，HTTP 路径省略 `/api` 前缀。
+三条通道（详见 [architecture.md](../architecture.md)）：
 
-| 旧版页面／组件 | 操作与后端调用 | 新版位置 |
-| --- | --- | --- |
-| `App.vue` / 全局 Store | 启动加载 UI 设置、实例和版本；连接调度与更新消息；自动检查实例仓库和应用更新 | `App.tsx`、`store/app.ts`；`GET /settings`、`GET /instance`、`GET /updater/:name`、`POST /app/check-update`、`GET /ws`、`GetVersion` |
-| `MainPage` | 选择实例、显示就绪与运行/更新/失败、拖拽保存顺序、启动/停止全局调度器（单实例独立运行时禁用）、打开设置 | `components/Rail.tsx`；`PATCH /instance/order {names}`、`PATCH /scheduler/state {type}`、WS `state` |
-| `WelcomePage` / `ErrorNotFound` | 无实例欢迎页、新建入口；无效路径 404 与返回主页 | `components/Overlays.tsx` 的 `Welcome`、`App.tsx`；无业务 API |
-| `InstancePage` | 实例独立页面选择、分组折叠、项目/任务导航、配置损坏提示及仓库更新入口 | `components/InstanceView.tsx`；`GET /instance` 和 `GET /instance/:name`，WS `file_change` 重读 |
-| `HomePage` / `TaskItem` | 实例级启动/停止；运行、等待、终止队列；点击单任务移动、批量移动、拖拽排序/跨列迁移、跳转任务设置 | `components/HomeView.tsx`；`PATCH /scheduler/state {type,instance_name}`、`PATCH /scheduler/queue {queues}`，WS `queue`、`state` |
-| `HomePage` / `LogViewer` / `logHighlighter` | 实时日志、近底自动跟随、语法高亮、链接、5,000 行内存上限及截断提示；打开实例日志目录 | `components/LogPanel.tsx`、`lib/logHighlight.ts`、`store/app.ts`；WS `log`、`OpenFileExplorer(workDir, logPath, instance)`、`BrowserOpenURL` |
-| `GeneralPage` | 项目语言、工作目录、后台运行、配置/日志文件路径、实例 Cron、模板附加组；项目语言变更后替换翻译 | `components/ConfigView.tsx`；`PATCH /instance/:name {menu,task,group,item,value}` 并读取 `translation` |
-| `UpdatePage` | 仓库地址、分支、本地路径、模板相对路径、自动更新、Python 环境名/依赖路径/版本；手动检查和更新后重读 | `components/ConfigView.tsx`、`store/app.ts`；`PATCH /instance/:name`、`GET /updater/:name`、`GET /instance/:name` |
-| `CustomPage` / `GroupCard` / `ItemLine` / `DirInput` / `FileInput` | 启用、优先级 0–31、命令、模板附加组；组/字段说明、隐藏/禁用、选择/开关/数字/Cron/文本/文件/目录、翻译选项但保留原值；取消路径选择保留输入 | `components/ConfigView.tsx`、`components/ui.tsx`、`lib/cron.ts`；`PATCH /instance/:name`、`SelectDir`、`SelectFile` |
-| `SettingsPage` · 实例管理 | 列出实例、单个或批量设置就绪、删除实例、查看模板、禁止删除使用中的模板、删除闲置模板 | `components/settings/InstancesPane.tsx`、`SettingsWindow.tsx`、`store/app.ts`；`PATCH /instance/:name`（`Project/General/_Base/ready`）、`DELETE /instance/:name`、`GET /instance`、`GET /template`、`DELETE /template/:name` |
-| `SettingsPage` · 新建实例 | 本地目录、已有模板、远程 Git 仓库三种来源；必填和重复名校验、选择目录、创建后读取实例并触发队列广播 | `components/settings/InstancesPane.tsx` 的 `CreatePane`；`POST /instance/local`、`POST /instance/template`、`POST /instance/remote`、`GET /instance/:name`、`GET /scheduler/queue/:name`、`SelectDir` |
-| `SettingsPage` · 调度/自动操作 | 启动即运行、调度 Cron、最大后台并发（0 无上限）、结束后/定时触发、自动操作 Cron、无操作/退出/休眠/关机 | `components/settings/OtherPanes.tsx` 的 `SchedulerPane`；`GET/PATCH /settings`。旧版与新版均未调用 `/scheduler/cron` |
-| `SettingsPage` · 通知 | Server 酱 SendKey 显示/隐藏、编辑保存、帮助链接 | `components/settings/OtherPanes.tsx` 的 `NotificationPane`；`GET/PATCH /settings`、`BrowserOpenURL` |
-| `SettingsPage` · 通用/关于 | 界面语言、总日志目录、版本、主页与许可证、更新状态及手动检查 | `components/settings/OtherPanes.tsx` 的 `GeneralPane` 和 `AboutPane`；`GET/PATCH /settings`、`OpenFileExplorer(".", "logs", "")`、`GetVersion`、`BrowserOpenURL`、`POST /app/check-update?manual=true` |
-| `AppUpdateDialog` | 自动升级询问与稍后处理、更新进度与错误、完成后确认/推迟重启 | `components/Overlays.tsx`、`store/app.ts`；WS `update_confirm_upgrade`、`update_progress`、`update_confirm_restart`、`update_complete`、`update_error`、`update_restart_started`，回发 `update_confirm_response` / `restart_confirm_response` |
+- **HTTP**：`lib/backend.ts` 用 `fetch` 请求 `http://localhost:48596/api`，
+  统一校验 `code`，非 0 时抛出 `detail`。局域网模式下自动附带 `Authorization: Bearer <token>`。
+- **WebSocket**：单条连接 `ws://localhost:48596/api/ws`（局域网模式加 `?token=`）。
+  调度消息（`state`/`queue`/`log`/`file_change`/`instances_changed`）进入 store；
+  应用更新消息（`update_*`/`restart`/`upgrade`）按 `type` 分发给更新状态机。断线后 5 秒重连。
+- **Wails 绑定**：`frontend/bindings/dacapo/backend/app` 提供 `GetVersion`、`GetAccessToken`、
+  `SelectDir`/`SelectFile`、`OpenFileExplorer`；`@wailsio/runtime` 用于打开外部链接和监听
+  `tray:open-settings`（托盘菜单的"设置"项）。系统托盘由 Go 侧创建。
 
-## 改动文件
+`createBackend()` 决定使用哪种后端：在 Wails 内先取访问令牌再探测 Gin；浏览器里后端不可达、
+或 URL 带 `?demo` 时回退到 `lib/mock.ts` 的演示后端，界面可脱离 DaCapo 预览。
 
-- `frontend/src/App.tsx`、`main.tsx`、`index.css`、`components/`、`store/`、`lib/`、`utils/cn.ts`：接入定稿，补齐旧功能与 API 边界；替换 Vue 页面、组件、Store、路由、API、国际化和样式。中英文文案集中在 `lib/i18n.ts`。
-- `frontend/index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`.gitignore`、`README.md`：切换构建入口，原样迁入定稿依赖锁，移除 Vue/Quasar 专用配置和未引用静态素材。定稿缺失独立 CJK 字体文件，改用已有系统字体栈，保留锁内 Inter/JetBrains Mono。
-- `wails.json`、`.github/workflows/build.yml`：固定用 `npm ci`，使发布 Node 版本适配 Vite 7。`frontend/wailsjs/`、Go 后端与运行时数据均未改动。
-- `AGENTS.md`、`docs/dev/architecture.md`、`docs/dev/config-schema.md`、`docs/dev/README.md` 与本页：更新前端技术栈、配置控件指引及功能对照。
+## 状态管理
 
-实现对照未发现遗漏的旧版入口。浏览器演示和契约替身只覆盖前端与消息收发，真实后端和 Wails 桌面联调要求见[平台构建](../architecture.md#平台构建)；签名应用自更新当前只提供 Windows 产物。
+`store/app.ts`（Zustand）是全局状态中枢，持有：
+
+- 实例布局、翻译、就绪状态、顺序、当前实例与各实例标签页；
+- 任务队列、运行状态、实时日志（最多 5000 行）、仓库更新状态；
+- 设置镜像（启动运行、调度 cron、自动动作、并发、Server 酱、局域网/访问令牌、开机自启）；
+  `saveSettings` 串行 PATCH 回后端，失败以 toast 提示；
+- 应用更新状态机（`unknown`/`checking`/`available`/`up-to-date`/`error`）与弹窗阶段；
+- 界面状态：主题（浅色 / 深色 / 跟随系统）、减少动态效果、toast 队列、设置窗口开关。
+
+## 页面与组件
+
+- `App.tsx`：应用外壳、主题类名、快捷键（`Ctrl/Cmd + ,` 打开设置，`Ctrl/Cmd + 1..9` 切换实例）。
+- `Rail.tsx`：左侧导航，实例切换、调度器总开关、设置入口。
+- `InstanceView.tsx`：单个实例的容器，在 Home 与各配置页之间切换。
+- `HomeView.tsx`：运行概览、任务队列与日志控制台。等待和终止队列默认不显示空状态文案，仍保留拖拽放置区域。
+- `ConfigView.tsx`：按菜单 / 任务渲染配置项。
+- `LogPanel.tsx`：实时日志面板。原样显示日志，不拆分时间或级别；仅在有日志行匹配警告或错误关键词时提供整行级别筛选。无日志时留空，筛选无结果时提示没有匹配的日志。
+- `Overlays.tsx`：toast、应用更新弹窗、无实例时的欢迎页、启动画面。启动画面使用原项目图标，不另加装饰圆环。
+- `settings/SettingsWindow.tsx`：带搜索的设置窗口；`InstancesPane`/`CreatePane` 管理与创建实例，
+  `SchedulerPane` 计划与动作（含开机自启），`NotificationPane` Server 酱推送，
+  `GeneralPane` 语言、外观、监听范围 / 访问令牌与日志目录，`AboutPane` 版本与更新检查。
+
+## 视觉、主题与 i18n
+
+- `index.css` 集中管理设计令牌、表面层级与动效；`StarTrail` / `brand.tsx` 提供品牌图形。
+- 主题支持浅色、深色和跟随系统，保存在 `localStorage` 的 `dacapo.theme`；
+  减少动态效果保存在 `dacapo.reduceMotion`。
+- 界面文案在 `lib/i18n.ts`，`zh` 与 `en` 两份字典必须同时更新。

@@ -1,5 +1,7 @@
 // Backend gateway: talks to the real DaCapo Go backend (Gin :48596 + WS),
 // uses Wails bindings for native features, and falls back to a demo backend.
+import { App } from "../../bindings/dacapo/backend/app";
+import { Browser } from "@wailsio/runtime";
 import type {
   ReqFromLocal, ReqFromRemote, ReqFromTemplate, ReqUpdateInstance, RspApi,
   RspGetInstance, RspSettings, RspWSMessage, TaskQueue, Translation,
@@ -37,22 +39,25 @@ export interface Backend {
 const API = "http://localhost:48596/api";
 const WS = "ws://localhost:48596/api/ws";
 
-type WailsApp = {
-  GetVersion?: () => Promise<string>;
-  SelectDir?: () => Promise<string>;
-  SelectFile?: () => Promise<string>;
-  OpenFileExplorer?: (a: string, b: string, c: string) => Promise<void>;
-};
-const wails = (): WailsApp | undefined =>
-  (window as unknown as { go?: { app?: { App?: WailsApp } } }).go?.app?.App;
-const runtime = () =>
-  (window as unknown as { runtime?: { BrowserOpenURL?: (u: string) => void } }).runtime;
+// Access token for LAN mode. Empty in local mode, so no credential is sent.
+let accessToken = "";
+
+/**
+ * True when running inside the Wails webview; false in a plain browser. Importing
+ * the runtime creates an empty `window._wails`, so only the bridge's `environment`
+ * (which carries the OS) proves the native side is there.
+ */
+export const inWails = (): boolean => Boolean((window as unknown as { _wails?: { environment?: unknown } })._wails?.environment);
 
 async function request(method: string, path: string, body?: unknown, query?: Record<string, string>) {
   const qs = query ? "?" + new URLSearchParams(query).toString() : "";
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // WebSocket upgrade cannot set headers, so the token travels as a query param there.
+  if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
   const res = await fetch(API + path + qs, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = await res.json();
@@ -79,7 +84,7 @@ function createLiveBackend(): Backend {
 
   const open = () => {
     if ((!msgCbs.size && !updCbs.size) || (ws && ws.readyState !== WebSocket.CLOSED)) return;
-    ws = new WebSocket(WS);
+    ws = new WebSocket(accessToken ? `${WS}?token=${encodeURIComponent(accessToken)}` : WS);
     ws.onmessage = (ev) => {
       try {
         const data = JSON.parse(ev.data);
@@ -125,23 +130,14 @@ function createLiveBackend(): Backend {
       if (ws?.readyState !== WebSocket.OPEN) throw new Error("WebSocket is not connected");
       ws.send(JSON.stringify({ type, data }));
     },
-    getVersion: async () => (await wails()?.GetVersion?.()) ?? "*",
-    selectDir: async () => {
-      const select = wails()?.SelectDir;
-      if (!select) throw new Error("Desktop client required");
-      return select();
+    getVersion: async () => (await App.GetVersion()) ?? "*",
+    selectDir: async () => App.SelectDir(),
+    selectFile: async () => App.SelectFile(),
+    openFileExplorer: async (a, b, c) => { await App.OpenFileExplorer(a, b, c); },
+    openURL: (url) => {
+      if (inWails()) void Browser.OpenURL(url);
+      else window.open(url, "_blank", "noopener");
     },
-    selectFile: async () => {
-      const select = wails()?.SelectFile;
-      if (!select) throw new Error("Desktop client required");
-      return select();
-    },
-    openFileExplorer: async (a, b, c) => {
-      const openExplorer = wails()?.OpenFileExplorer;
-      if (!openExplorer) throw new Error("Desktop client required");
-      await openExplorer(a, b, c);
-    },
-    openURL: (url) => { const r = runtime(); if (r?.BrowserOpenURL) r.BrowserOpenURL(url); else window.open(url, "_blank", "noopener"); },
   };
 }
 
@@ -161,11 +157,19 @@ async function ping(timeout: number) {
 /** Live when the Go backend answers; demo otherwise (or with ?demo in the URL). */
 export async function createBackend(): Promise<Backend> {
   if (new URLSearchParams(window.location.search).has("demo")) return createMockBackend();
-  const inWails = !!wails();
-  const attempts = inWails ? 6 : 1;
+  const wails = inWails();
+  if (wails) {
+    try {
+      // Must happen before the first request: LAN mode rejects calls without it.
+      accessToken = await App.GetAccessToken();
+    } catch {
+      // Browser development mode has no Wails bridge.
+    }
+  }
+  const attempts = wails ? 6 : 1;
   for (let i = 0; i < attempts; i++) {
-    if (await ping(inWails ? 1500 : 900)) return createLiveBackend();
+    if (await ping(wails ? 1500 : 900)) return createLiveBackend();
     if (i < attempts - 1) await new Promise((r) => setTimeout(r, 400));
   }
-  return inWails ? createLiveBackend() : createMockBackend();
+  return wails ? createLiveBackend() : createMockBackend();
 }

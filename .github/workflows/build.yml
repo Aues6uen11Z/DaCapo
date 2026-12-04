@@ -21,11 +21,6 @@ jobs:
               os: windows-2022,
             },
             # { name: "Linux-amd64", platform: linux/amd64, os: ubuntu-latest },
-            # {
-            #   name: "MacOS-universal",
-            #   platform: darwin/universal,
-            #   os: macos-latest,
-            # },
           ]
     runs-on: ${{ matrix.build.os }}
 
@@ -64,23 +59,36 @@ jobs:
       - name: Update version in files
         shell: bash
         run: |
-          sed -i "s/const Version = \".*\"/const Version = \"${{ env.VERSION }}\"/" backend/app/app.go
-          sed -i "s/\"productVersion\": \".*\"/\"productVersion\": \"${{ env.VERSION }}\"/" wails.json
+          sed -i "s/^var Version = \".*\"/var Version = \"$VERSION\"/" backend/app/app.go
+          sed -i "s/version: \".*\"/version: \"${{ env.VERSION }}\"/" build/config.yml
+          sed -i "s/\"ProductVersion\": \".*\"/\"ProductVersion\": \"${{ env.VERSION }}\"/" build/windows/info.json
+          sed -i "s/\"FileVersion\": \".*\"/\"FileVersion\": \"${{ env.VERSION }}\"/" build/windows/info.json
 
           echo "Updated version to ${{ env.VERSION }} in files:"
-          grep "const Version" backend/app/app.go
-          grep "productVersion" wails.json
+          grep "^var Version" backend/app/app.go
+          grep "version:" build/config.yml
+          grep "ProductVersion" build/windows/info.json
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.11"
+
+      - name: Install Wails v3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
       - name: Build Wails app
-        uses: dAppServer/wails-build-action@main
-        with:
-          build-name: "DaCapo.exe"
-          build-platform: ${{ matrix.build.platform }}
-          wails-version: v2.11.0
-          go-version: 1.23
-          node-version: 22.12
-          nsis: true
-          package: false
+        run: wails3 build
+
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
+      - name: Package installer
+        run: wails3 package
 
       - name: Prepare release
         shell: bash
@@ -166,3 +174,58 @@ jobs:
           files: |
             DaCapo-v${{ env.VERSION }}-${{ matrix.build.name }}-portable.zip
             DaCapo-v${{ env.VERSION }}-${{ matrix.build.name }}-installer.exe
+
+  build-macos:
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Build universal macOS app
+        id: bundle
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash build/darwin/package.sh "${RELEASE_TAG#v}"
+
+      - name: Upload macOS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DaCapo-macOS-universal
+          path: ${{ steps.bundle.outputs.archive }}
+          if-no-files-found: error
+
+  release-macos:
+    runs-on: ubuntu-latest
+    needs: [build, build-macos]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DaCapo-macOS-universal
+          path: release-assets
+
+      - name: Attach macOS app to the release created by the Windows job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release upload --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" release-assets/*.zip --clobber

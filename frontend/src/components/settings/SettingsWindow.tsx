@@ -9,9 +9,9 @@ import { cn } from "@/utils/cn";
 
 const SECTIONS: { id: SettingsSection; icon: ReactNode; keywords: string[] }[] = [
   { id: "instance", icon: <Boxes size={16} strokeWidth={1.65} />, keywords: ["createNew", "templates", "selectAll"] },
-  { id: "scheduler", icon: <CalendarClock size={16} strokeWidth={1.65} />, keywords: ["runOnStartup", "maxConcurrent", "autoAction"] },
+  { id: "scheduler", icon: <CalendarClock size={16} strokeWidth={1.65} />, keywords: ["runOnStartup", "autoStart", "maxConcurrent", "autoAction"] },
   { id: "notification", icon: <Bell size={16} strokeWidth={1.65} />, keywords: ["serverChan", "serverChanPlaceholder"] },
-  { id: "general", icon: <SlidersHorizontal size={16} strokeWidth={1.65} />, keywords: ["appearance", "language", "motion", "light", "dark", "log"] },
+  { id: "general", icon: <SlidersHorizontal size={16} strokeWidth={1.65} />, keywords: ["appearance", "language", "motion", "light", "dark", "log", "network", "listenRange", "accessToken"] },
   { id: "about", icon: <Info size={16} strokeWidth={1.65} />, keywords: ["version", "checkUpdates", "license"] },
 ];
 

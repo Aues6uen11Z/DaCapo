@@ -4,6 +4,7 @@ import type { Backend } from "@/lib/backend";
 import { createBackend } from "@/lib/backend";
 import type { Layout, RspSettings, RspWSMessage, TaskQueue, Translation, UpdateProgressData } from "@/lib/types";
 import { detectLang, translate, type Lang } from "@/lib/i18n";
+import { platform } from "@/lib/platform";
 
 export type Theme = "light" | "dark" | "auto";
 export type ToastKind = "success" | "error" | "info" | "loading";
@@ -106,6 +107,7 @@ export const useApp = create<AppState>((set, get) => ({
   settings: {
     runOnStartup: false, schedulerCron: "", autoActionTrigger: "scheduler_end", autoActionCron: "",
     autoActionType: "none", maxBgConcurrent: 0, serverChanSendKey: "",
+    listenRemote: false, accessToken: "", autoStart: false,
   },
   update: { status: "unknown", error: "", current: "", latest: "", confirmed: false, phase: null, manual: false, progress: 0, progressDesc: "", confirmMsg: "" },
   active: "",
@@ -145,6 +147,10 @@ export const useApp = create<AppState>((set, get) => ({
         set({ logs: { ...s.logs, [d.instance_name]: next } });
       } else if (d.type === "file_change" && d.instance_name) {
         get().loadInstance(d.instance_name).catch(console.error);
+      } else if (d.type === "instances_changed") {
+        // Sent when an instance is created or removed through the HTTP API,
+        // so the list stays in sync without a manual reload.
+        get().loadInstance().catch(console.error);
       }
     };
 
@@ -201,6 +207,9 @@ export const useApp = create<AppState>((set, get) => ({
           autoActionType: valid(s.autoActionType, ["none", "close_app", "hibernate", "shutdown"], "none"),
           maxBgConcurrent: s.maxBgConcurrent ?? 0,
           serverChanSendKey: s.serverChanSendKey || "",
+          listenRemote: s.listenRemote ?? false,
+          accessToken: s.accessToken || "",
+          autoStart: s.autoStart ?? false,
         },
       });
       if (!s.language) await get().setLang(lang);
@@ -380,7 +389,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async checkForAppUpdates(manual = false) {
-    if (get().update.status === "checking" || get().update.phase) return;
+    if (platform() !== "windows" || get().update.status === "checking" || get().update.phase) return;
     set({ update: { ...get().update, confirmed: false, error: "", manual, status: "checking" } });
     // Never leave the UI stuck in "checking" if the backend stays silent
     const check = get().update;

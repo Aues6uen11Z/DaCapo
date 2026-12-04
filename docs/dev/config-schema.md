@@ -39,7 +39,7 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 
 ## 控件类型
 
-`type` 决定前端渲染的控件（`frontend/src/components/ConfigView.tsx`）：
+`type` 决定前端渲染的控件（`frontend/src/components/ConfigPages.tsx`）：
 
 | type | 控件 | 说明 |
 | --- | --- | --- |

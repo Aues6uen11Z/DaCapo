@@ -1,0 +1,120 @@
+# DaCapo HTTP API
+
+> 相关文件：`backend/router/router.go`、`backend/controller/openapi.yaml`、`backend/controller/openapi_ctrl.go`
+
+DaCapo 后端是 Gin，监听 `:48596`。所有业务接口挂在 `/api` 下，返回 JSON。AI
+agent 不需要源码——运行中的实例就自带完整契约。
+
+## 运行时自省
+
+```bash
+curl http://127.0.0.1:48596/api/openapi.json   # 完整 OpenAPI 3.0 契约
+```
+
+该端点无需鉴权，可拿到路径、请求/响应 schema、鉴权方式与 WebSocket 说明。
+
+## 鉴权
+
+- 本地模式：`settings.yml` 中 `listen_remote: false`，无需鉴权。
+- 局域网模式：`listen_remote: true`，请求需带 `Authorization: Bearer <access_token>`。
+- WebSocket：浏览器外的客户端无法自定义请求头，令牌通过 `ws://.../api/ws?token=<token>` 传递。
+
+```bash
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:48596/api/settings
+```
+
+## 通用响应
+
+多数接口返回统一信封 `{code, message, detail}`，`code == 0` 表示成功，非 0 表示业务错误
+（`detail` 为具体原因）。`GET /api/settings` 直接返回设置对象，不带信封。
+
+## 常用示例
+
+### 实例
+
+```bash
+# 列出所有实例
+curl http://127.0.0.1:48596/api/instance
+
+# 获取单个实例
+curl http://127.0.0.1:48596/api/instance/<name>
+
+# 从本地模板创建
+curl -X POST http://127.0.0.1:48596/api/instance/local \
+  -H "Content-Type: application/json" \
+  -d '{"instance_name":"demo","template_name":"tpl","template_path":"/path/to/tpl"}'
+
+# 修改字段（value 可为 bool/number/string/object/array）
+curl -X PATCH http://127.0.0.1:48596/api/instance/<name> \
+  -H "Content-Type: application/json" \
+  -d '{"menu":"Project","task":"General","group":"_Base","item":"background","value":true}'
+
+# 调整顺序
+curl -X PATCH http://127.0.0.1:48596/api/instance/order \
+  -H "Content-Type: application/json" \
+  -d '{"names":["a","b"]}'
+```
+
+### 模板
+
+```bash
+curl http://127.0.0.1:48596/api/template
+curl -X DELETE http://127.0.0.1:48596/api/template/<name>
+```
+
+### 调度器
+
+```bash
+# 启动全部（不传 instance）或单个实例
+curl -X PATCH http://127.0.0.1:48596/api/scheduler/state \
+  -H "Content-Type: application/json" \
+  -d '{"type":"start","instance_name":""}'
+
+# 停止
+curl -X PATCH http://127.0.0.1:48596/api/scheduler/state \
+  -H "Content-Type: application/json" \
+  -d '{"type":"stop","instance_name":""}'
+
+# 设置 cron
+curl -X POST http://127.0.0.1:48596/api/scheduler/cron \
+  -H "Content-Type: application/json" \
+  -d '{"cron_expr":"0 9 * * *"}'
+```
+
+### 设置
+
+```bash
+curl http://127.0.0.1:48596/api/settings          # 读取
+curl -X PATCH http://127.0.0.1:48596/api/settings \
+  -H "Content-Type: application/json" \
+  -d '{"listenRemote":true,"accessToken":"secret"}'   # 更新（只更新传入字段）
+```
+
+注意：开启局域网监听时必须同时传入 `accessToken`，否则后端会拒绝保存。
+
+### 更新仓库 / 应用更新
+
+```bash
+curl http://127.0.0.1:48596/api/updater/<name>         # 触发实例仓库/环境更新
+curl -X POST "http://127.0.0.1:48596/api/app/check-update?manual=true"
+```
+
+应用内自更新仅支持 Windows，其他平台返回 `501`。在 macOS 上从 GitHub Releases 下载 macOS 包，退出应用后替换整个 `DaCapo.app`。实例仓库更新不受影响。
+
+## WebSocket
+
+连接到 `ws://127.0.0.1:48596/api/ws`（局域网模式加 `?token=<token>`）。握手后立即收到初始快照：
+每个实例的 `queue` 与 `state`，以及调度器整体 `state`（`instance_name` 为空）。
+
+推送消息类型（`type` 字段）：
+
+| type | 结构 | 说明 |
+| --- | --- | --- |
+| `queue` | `RspTaskQueue` | 实例任务队列（running/waiting/stopped） |
+| `state` | `RspSchedulerState` | 实例或调度器状态（pending/running/updating/failed） |
+| `log` | `RspLogMessage` | 实例执行日志（逐行） |
+| `file_change` | `RspFileChange` | 配置文件变更 |
+| `update_*` / `*restart*` / `*upgrade*` | `RspUpdateMessage` | 应用自更新相关消息 |
+| `instances_changed` | - | 实例集合变化（API 创建/删除实例后广播），客户端应重载实例列表 |
+
+完整 schema 见 `/api/openapi.json` 或 `backend/controller/openapi.yaml`。

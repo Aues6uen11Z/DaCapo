@@ -11,36 +11,11 @@ export function StarGlint({ size = 12, className }: { size?: number; className?:
   );
 }
 
-/** A crescent and one small star. The star is the only part that carries colour. */
-export function MoonMark({ size = 40, halo = false, drawHalo = false, className }: { size?: number; halo?: boolean; drawHalo?: boolean; className?: string }) {
-  const id = `mark${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" className={className} fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="var(--pink)" />
-          <stop offset="1" stopColor="var(--accent)" />
-        </linearGradient>
-      </defs>
-      {halo && (
-        <motion.circle
-          cx="20" cy="20" r="18" stroke="currentColor" strokeWidth="0.65"
-          initial={drawHalo ? { pathLength: 0, opacity: 0 } : false} animate={{ pathLength: 1, opacity: 0.3 }}
-          transition={{ duration: 0.8, ease: [0.2, 0.75, 0.3, 1] }}
-        />
-      )}
-      <path d="M23.4 8.1a11.9 11.9 0 1 0 8.5 15.1A10.6 10.6 0 0 1 23.4 8.1Z" fill="currentColor" />
-      <path className="mark-star" d="M29 5.6c.4 2.1 1.2 2.9 3.3 3.3-2.1.4-2.9 1.2-3.3 3.3-.4-2.1-1.2-2.9-3.3-3.3 2.1-.4 2.9-1.2 3.3-3.3Z" fill={`url(#${id})`} />
-    </svg>
-  );
-}
+import logoUrl from "@/assets/logo.png";
 
-export function AppMark({ className }: { className?: string }) {
-  return (
-    <span className={cn("app-brand-icon size-8 shrink-0 rounded-[10px]", className)} aria-hidden="true">
-      <MoonMark size={25} className="size-3/4 text-white" />
-    </span>
-  );
+/** The original DaCapo project icon. */
+export function Logo({ size = 20, className }: { size?: number; className?: string }) {
+  return <img src={logoUrl} width={size} height={size} alt="DaCapo" draggable={false} className={cn("shrink-0 select-none", className)} />;
 }
 
 /**

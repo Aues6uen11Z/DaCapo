@@ -44,9 +44,9 @@ You can download the latest release version [here](https://github.com/Aues6uen11
 
 #### Building from Source Code
 
-1. Prepare dependencies like Go, NPM, WebView2, and Wails according to the [installation guide](https://wails.io/docs/gettingstarted/installation/), until the `wails doctor` command shows everything is ready.
+1. Prepare dependencies like Go, NPM, WebView2, and Wails according to the [installation guide](https://v3.wails.io/getting-started/installation/), until the `wails3 doctor` command shows everything is ready.
 2. Clone this project.
-3. Run `wails build` in the root directory.
+3. Run `wails3 build` in the root directory.
 
 ## Acknowledgements
 

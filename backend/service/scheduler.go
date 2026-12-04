@@ -337,7 +337,7 @@ func (s *SchedulerService) startOne(instanceName string) model.InstanceResult {
 
 		cmd := task.Command
 		if strings.HasPrefix(task.Command, "py ") {
-			pythonExec := getVenvPython(istInfo.EnvName)
+			pythonExec := utils.GetVenvPython(istInfo.EnvName)
 			if pythonExec == "" {
 				return failWithError(fmt.Errorf("failed to find python executable in venv: %s", istInfo.EnvName), taskName)
 			}

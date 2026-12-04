@@ -4,23 +4,19 @@ import (
 	"dacapo/backend/app"
 	"dacapo/backend/model"
 	"dacapo/backend/router"
+	"dacapo/backend/service"
 	"dacapo/backend/utils"
 	"embed"
 	"log"
+	"runtime"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/logger"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/icons"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
-
-//go:embed build/appicon.png
-var icon []byte
 
 func main() {
 	utils.InitLogger()
@@ -28,74 +24,133 @@ func main() {
 
 	model.InitDB()
 
+	settings, err := model.LoadSettings()
+	if err != nil {
+		utils.Logger.Fatal("Failed to load settings")
+	}
+	if settings.NormalizeListenRange() {
+		if err := model.SaveSettings(settings); err != nil {
+			utils.Logger.Warn("Failed to save normalized settings:", err)
+		} else {
+			utils.Logger.Warn("Missing access token for LAN mode, fell back to local mode")
+		}
+	}
+
 	r := router.SetupRouter()
-	go r.Run(":48596")
+	go r.Run(settings.ListenAddr())
 
-	// Create an instance of the app structure
-	app := app.NewApp()
-
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:             "DaCapo",
-		Width:             1200,
-		Height:            800,
-		MinWidth:          750,
-		MinHeight:         500,
-		DisableResize:     false,
-		Fullscreen:        false,
-		Frameless:         false,
-		StartHidden:       false,
-		HideWindowOnClose: false,
-		BackgroundColour:  &options.RGBA{R: 255, G: 255, B: 255, A: 255},
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	appInstance := app.NewApp()
+	wailsApp := application.New(application.Options{
+		Name:        "DaCapo",
+		Description: "A graphical script manager driven by configuration files",
+		Icon:        icon,
+		Services: []application.Service{
+			application.NewService(appInstance),
 		},
-		Menu:             nil,
-		Logger:           utils.WailsLogger,
-		LogLevel:         logger.DEBUG,
-		OnStartup:        app.Startup,
-		OnDomReady:       app.DomReady,
-		OnBeforeClose:    app.BeforeClose,
-		OnShutdown:       app.Shutdown,
-		WindowStartState: options.Normal,
-		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId:               "95dcd591-3f9a-46d0-ac94-90b1ab2dce5f",
-			OnSecondInstanceLaunch: app.OnSecondInstanceLaunch,
+		Assets: application.AssetOptions{
+			Handler: application.BundledAssetFileServer(assets),
 		},
-		Bind: []interface{}{
-			app,
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID:               "com.aues6uen11z.dacapo",
+			OnSecondInstanceLaunch: appInstance.OnSecondInstanceLaunch,
 		},
-		// Windows platform specific options
-		Windows: &windows.Options{
-			WebviewIsTransparent: false,
-			WindowIsTranslucent:  false,
-			DisableWindowIcon:    false,
-			// DisableFramelessWindowDecorations: false,
-			WebviewUserDataPath: "",
-			ZoomFactor:          1.0,
+		Windows: application.WindowsOptions{
+			DisableQuitOnLastWindowClosed: true,
 		},
-		// Mac platform specific options
-		Mac: &mac.Options{
-			TitleBar: &mac.TitleBar{
-				TitlebarAppearsTransparent: true,
-				HideTitle:                  false,
-				HideTitleBar:               false,
-				FullSizeContent:            false,
-				UseToolbar:                 false,
-				HideToolbarSeparator:       true,
-			},
-			Appearance:           mac.NSAppearanceNameDarkAqua,
-			WebviewIsTransparent: true,
-			WindowIsTranslucent:  true,
-			About: &mac.AboutInfo{
-				Title:   "DaCapo",
-				Message: "",
-				Icon:    icon,
-			},
+		Linux: application.LinuxOptions{
+			DisableQuitOnLastWindowClosed: true,
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})
 
-	if err != nil {
+	// The window draws its own title bar. macOS keeps the native frame with a
+	// transparent title bar so the system traffic lights stay on the left; other
+	// platforms go fully frameless and the UI renders caption buttons on the right.
+	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "main",
+		Title:            "DaCapo",
+		Width:            1200,
+		Height:           800,
+		MinWidth:         750,
+		MinHeight:        500,
+		Frameless:        runtime.GOOS != "darwin",
+		BackgroundColour: application.NewRGB(249, 248, 250),
+		URL:              "/",
+		Windows: application.WindowsWindow{
+			NonClientRegionSupport: true,
+		},
+		Mac: application.MacWindow{
+			TitleBar: application.MacTitleBarHiddenInset,
+			Backdrop: application.MacBackdropNormal,
+		},
+	})
+
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		mainWindow.Hide()
+		event.Cancel()
+	})
+	mainWindow.RegisterHook(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
+		go appInstance.DomReady()
+	})
+
+	systemTray := wailsApp.SystemTray.New()
+	systemTray.SetTooltip("DaCapo")
+	if runtime.GOOS == "darwin" {
+		systemTray.SetTemplateIcon(icons.SystrayMacTemplate)
+	} else {
+		systemTray.SetIcon(icon)
+	}
+
+	systemTray.AttachWindow(mainWindow).WindowOffset(2).SetMenu(buildTrayMenu(wailsApp, mainWindow, settings.Language))
+
+	if err := wailsApp.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func buildTrayMenu(wailsApp *application.App, window application.Window, language string) *application.Menu {
+	labels := map[string]string{
+		"show":     "Show DaCapo",
+		"hide":     "Hide Window",
+		"settings": "Settings",
+		"run":      "Run All Ready",
+		"stop":     "Stop Scheduler",
+		"quit":     "Quit DaCapo",
+	}
+	if language == "zh-CN" {
+		labels = map[string]string{
+			"show":     "显示 DaCapo",
+			"hide":     "隐藏窗口",
+			"settings": "设置",
+			"run":      "运行全部就绪实例",
+			"stop":     "停止调度器",
+			"quit":     "退出 DaCapo",
+		}
+	}
+
+	menu := wailsApp.NewMenu()
+	menu.Add(labels["show"]).OnClick(func(_ *application.Context) {
+		window.Show().Focus()
+	})
+	menu.Add(labels["hide"]).OnClick(func(_ *application.Context) {
+		window.Hide()
+	})
+	menu.Add(labels["settings"]).OnClick(func(_ *application.Context) {
+		window.Show().Focus()
+		wailsApp.Event.Emit("tray:open-settings")
+	})
+	menu.AddSeparator()
+	menu.Add(labels["run"]).OnClick(func(_ *application.Context) {
+		go service.GetServiceManager().SchedulerService().StartAll()
+	})
+	menu.Add(labels["stop"]).OnClick(func(_ *application.Context) {
+		go service.GetServiceManager().SchedulerService().StopAll()
+	})
+	menu.AddSeparator()
+	menu.Add(labels["quit"]).OnClick(func(_ *application.Context) {
+		wailsApp.Quit()
+	})
+	return menu
 }

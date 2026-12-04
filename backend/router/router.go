@@ -3,15 +3,39 @@ package router
 import (
 	"bytes"
 	"dacapo/backend/controller"
+	"dacapo/backend/model"
 	"dacapo/backend/utils"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
+
+// authMiddleware enforces a bearer token if one is configured. When the token
+// is empty it passes every request through, so local mode needs no credential.
+func authMiddleware(token string) gin.HandlerFunc {
+	if token == "" {
+		return func(c *gin.Context) { c.Next() }
+	}
+	return func(c *gin.Context) {
+		supplied := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+		if supplied == "" {
+			// WebSocket upgrade cannot set a custom header in browsers, so
+			// it carries the token as a query parameter instead.
+			supplied = c.Query("token")
+		}
+		if supplied != token {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
+		}
+		c.Next()
+	}
+}
 
 func requestLogger() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -51,16 +75,22 @@ func SetupRouter() *gin.Engine {
 	}))
 	r.Use(gin.Recovery())
 	r.Use(cors.New(cors.Config{
+		// http://wails.localhost is the Windows webview. The macOS and Linux
+		// webview uses the custom scheme wails://localhost, which gin-cors only
+		// accepts through AllowOriginFunc; without it the embedded UI gets 403.
 		AllowOrigins:     []string{"http://wails.localhost", "http://wails.localhost:34115", "http://localhost:33204"},
+		AllowOriginFunc:  func(origin string) bool { return origin == "wails://localhost" },
 		AllowMethods:     []string{"GET", "POST", "DELETE", "PATCH", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Upgrade", "Connection"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Upgrade", "Connection", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}))
 	// r.Use(requestLogger())
 
+	settings, _ := model.LoadSettings()
 	api := r.Group("/api")
+	api.Use(authMiddleware(settings.AccessToken))
 	{
 		ist := api.Group("/instance")
 		{
@@ -97,6 +127,10 @@ func SetupRouter() *gin.Engine {
 		api.GET("/settings", controller.GetSettings)
 		api.PATCH("/settings", controller.UpdateSettings)
 	}
+
+	// Expose the OpenAPI contract without auth so AI agents can discover the API
+	// from a running instance.
+	r.GET("/api/openapi.json", controller.GetOpenAPI)
 
 	return r
 }

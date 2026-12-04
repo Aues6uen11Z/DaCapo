@@ -190,6 +190,7 @@ export function createMockBackend(): Backend {
   let settings: RspSettings = {
     language: localStorage.getItem(DEMO_LANG) === "en-US" ? "en-US" : "zh-CN", runOnStartup: false, schedulerCron: "0 4 * * *", autoActionTrigger: "scheduler_end",
     autoActionCron: "", autoActionType: "none", maxBgConcurrent: 2, serverChanSendKey: "",
+    listenRemote: false, accessToken: "", autoStart: false,
   };
   const listeners = new Set<(m: RspWSMessage) => void>();
   const updListeners = new Set<(type: string, data: unknown) => void>();
