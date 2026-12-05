@@ -10,6 +10,7 @@ import (
 	"embed"
 	"log"
 	"runtime"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -18,6 +19,8 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+var quitting atomic.Bool
 
 func main() {
 	utils.InitLogger()
@@ -88,9 +91,23 @@ func main() {
 		},
 	})
 
+	// quitting is set once a shutdown has started. Wails then closes the
+	// windows itself, and the hook must not start another shutdown or prompt.
 	mainWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		mainWindow.Hide()
 		event.Cancel()
+		// Windows asks once whether closing hides to the tray or quits; other
+		// platforms keep hiding to the tray without asking.
+		if runtime.GOOS == "windows" && !quitting.Load() {
+			switch app.CloseRequest() {
+			case model.CloseActionQuit:
+				quitting.Store(true)
+				go wailsApp.Quit()
+			case model.CloseActionBackground:
+				mainWindow.Hide()
+			}
+			return
+		}
+		mainWindow.Hide()
 	})
 	mainWindow.RegisterHook(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
 		go appInstance.DomReady()
@@ -147,6 +164,7 @@ func buildTrayMenu(wailsApp *application.App, language string) *application.Menu
 		go schedulerService.StopAll()
 	})
 	quitItem.OnClick(func(_ *application.Context) {
+		quitting.Store(true)
 		wailsApp.Quit()
 	})
 	return menu

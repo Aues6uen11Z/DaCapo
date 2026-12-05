@@ -40,6 +40,9 @@ function TitleBar({ integrated }: { integrated: boolean }) {
 
   const run = (action: () => Promise<unknown>) => { if (inWails()) void action().catch(() => {}); };
   const btn = "focus-ring flex h-full w-[46px] items-center justify-center text-fg-2 outline-none transition-colors duration-150 hover:bg-black/[0.045] hover:text-fg dark:hover:bg-white/[0.07]";
+  // Windows routes the caption button through the close preference, the same
+  // path as Alt+F4; other platforms hide to the tray directly.
+  const close = () => run(() => (platform() === "windows" ? Window.Close() : Window.Hide()));
 
   return (
     <header
@@ -59,7 +62,7 @@ function TitleBar({ integrated }: { integrated: boolean }) {
         <button type="button" aria-label={maximized ? t("window.restore") : t("window.maximize")} title={maximized ? t("window.restore") : t("window.maximize")} onClick={() => run(() => Window.ToggleMaximise())} className={btn}>
           {maximized ? <Copy size={11.5} strokeWidth={1.5} className="-scale-x-100" /> : <Square size={11} strokeWidth={1.5} />}
         </button>
-        <button type="button" aria-label={t("window.close")} title={t("window.close")} onClick={() => run(() => Window.Hide())} className={cn(btn, "hover:bg-[#e81123] hover:text-white dark:hover:bg-[#e81123] dark:hover:text-white")}>
+        <button type="button" aria-label={t("window.close")} title={t("window.close")} onClick={close} className={cn(btn, "hover:bg-[#e81123] hover:text-white dark:hover:bg-[#e81123] dark:hover:text-white")}>
           <X size={15} strokeWidth={1.5} />
         </button>
       </div>

@@ -1,8 +1,9 @@
 import { useCallback } from "react";
 import { create } from "zustand";
+import { App } from "../../bindings/dacapo/backend/app";
 import type { Backend } from "@/lib/backend";
 import { createBackend } from "@/lib/backend";
-import type { Layout, RspSettings, RspWSMessage, TaskQueue, Translation, UpdateProgressData } from "@/lib/types";
+import type { CloseAction, Layout, RspSettings, RspWSMessage, TaskQueue, Translation, UpdateProgressData } from "@/lib/types";
 import { detectLang, translate, type Lang } from "@/lib/i18n";
 import { platform } from "@/lib/platform";
 
@@ -11,6 +12,8 @@ export type ToastKind = "success" | "error" | "info" | "loading";
 export interface Toast { id: number; kind: ToastKind; title: string; desc?: string }
 export type SettingsSection = "instance" | "scheduler" | "notification" | "general" | "about";
 export type UpdatePhase = null | "ask" | "confirm" | "progress" | "restart";
+/** Answer to the Windows close prompt; "cancel" keeps the window open. */
+export type CloseResolution = CloseAction | "cancel";
 
 const MAX_LOG_LINES = 5000;
 const TRUNCATE_NOTICE = "--- Log truncated. Check local log file for full output. ---";
@@ -49,6 +52,8 @@ interface AppState {
   settingsOpen: boolean;
   settingsSection: SettingsSection;
   createOpen: boolean;
+  /** The Windows close prompt is showing. */
+  closePrompt: boolean;
   theme: Theme;
   reduceMotion: boolean;
   toasts: Toast[];
@@ -78,6 +83,7 @@ interface AppState {
   closeSettings: () => void;
   setSection: (s: SettingsSection) => void;
   setCreateOpen: (v: boolean) => void;
+  resolveClose: (action: CloseResolution) => Promise<void>;
   setTheme: (t: Theme) => void;
   setReduceMotion: (v: boolean) => void;
   clearLogs: (name: string) => void;
@@ -107,7 +113,7 @@ export const useApp = create<AppState>((set, get) => ({
   settings: {
     runOnStartup: false, schedulerCron: "", autoActionTrigger: "scheduler_end", autoActionCron: "",
     autoActionType: "none", maxBgConcurrent: 0, serverChanSendKey: "",
-    listenRemote: false, accessToken: "", autoStart: false,
+    listenRemote: false, accessToken: "", autoStart: false, closeAction: "ask",
   },
   update: { status: "unknown", error: "", current: "", latest: "", confirmed: false, phase: null, manual: false, progress: 0, progressDesc: "", confirmMsg: "" },
   active: "",
@@ -115,6 +121,7 @@ export const useApp = create<AppState>((set, get) => ({
   settingsOpen: false,
   settingsSection: "instance",
   createOpen: false,
+  closePrompt: false,
   theme: (localStorage.getItem(LS.theme) as Theme) || "light",
   reduceMotion: localStorage.getItem(LS.motion) === "1",
   toasts: [],
@@ -210,6 +217,7 @@ export const useApp = create<AppState>((set, get) => ({
           listenRemote: s.listenRemote ?? false,
           accessToken: s.accessToken || "",
           autoStart: s.autoStart ?? false,
+          closeAction: valid(s.closeAction, ["ask", "background", "quit"], "ask") as CloseAction,
         },
       });
       if (!s.language) await get().setLang(lang);
@@ -432,6 +440,18 @@ export const useApp = create<AppState>((set, get) => ({
   closeSettings: () => set({ settingsOpen: false }),
   setSection: (s) => set({ settingsSection: s, createOpen: false }),
   setCreateOpen: (v) => set({ createOpen: v }),
+  // The chosen action is saved before it runs, so the prompt never shows again
+  // unless saving failed. "cancel" leaves the window and the preference alone.
+  async resolveClose(action) {
+    set({ closePrompt: false });
+    if (action === "cancel") { void App.ResolveClose(action).catch(() => {}); return; }
+    await get().saveSettings({ closeAction: action });
+    try {
+      await App.ResolveClose(action);
+    } catch (e) {
+      get().toast("error", get().t("errors.resolveClose"), errMsg(e));
+    }
+  },
   setTheme: (theme) => { localStorage.setItem(LS.theme, theme); set({ theme }); },
   setReduceMotion: (v) => { localStorage.setItem(LS.motion, v ? "1" : "0"); set({ reduceMotion: v }); },
   clearLogs: (name) => set({ logs: { ...get().logs, [name]: [] } }),

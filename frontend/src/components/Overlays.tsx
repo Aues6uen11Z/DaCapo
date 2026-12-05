@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef } from "react";
+import { Events } from "@wailsio/runtime";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleAlert, CircleCheck, Plus } from "lucide-react";
+import { CircleAlert, CircleCheck, Plus, X } from "lucide-react";
 import { useApp, useT } from "@/store/app";
-import { Button, Spinner, spring } from "./ui";
+import { inWails } from "@/lib/backend";
+import { Button, IconButton, Spinner, spring } from "./ui";
 import { Logo, StarGlint } from "./brand";
 import { cn } from "@/utils/cn";
 
@@ -96,6 +98,50 @@ export function AppUpdateDialog() {
                 {actions.map((action, i) => <Button key={action} variant={i ? "primary" : "ghost"} onClick={() => answer(i === 1)}>{t(`appUpdate.${action}`)}</Button>)}
               </div>
             )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/* ───────── Windows close prompt (driven by the Go close:ask event) ───────── */
+export function ClosePrompt() {
+  const t = useT();
+  const open = useApp((s) => s.closePrompt);
+  const resolve = useApp((s) => s.resolveClose);
+  const id = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!inWails()) return;
+    // Go emits once per prompt; repeated close requests never stack dialogs.
+    return Events.On("close:ask", () => useApp.setState({ closePrompt: true }));
+  }, []);
+  useEffect(() => { if (open) dialog.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) resolve("cancel"); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, resolve]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="fixed inset-0 z-[140] flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-[#1a1524]/25 backdrop-blur-[6px]" onClick={() => resolve("cancel")} />
+          <motion.div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} initial={{ scale: 0.92, y: 12, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            className="relative w-[380px] rounded-[22px] border border-line bg-elevated p-6 text-center shadow-pop backdrop-blur-3xl">
+            <IconButton tip={t("workspace.close")} onClick={() => resolve("cancel")} className="absolute right-3 top-3"><X size={15} strokeWidth={1.75} /></IconButton>
+            <div className="mx-auto mb-3 flex h-[72px] w-[72px] items-center justify-center">
+              <Logo size={52} />
+            </div>
+            <h2 id={id} className="text-[16px] font-semibold">{t("closePrompt.title")}</h2>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-fg-2">{t("closePrompt.message")}</p>
+            <div className="mt-5 flex justify-center gap-2">
+              <Button variant="primary" onClick={() => resolve("background")}>{t("closePrompt.background")}</Button>
+              <Button onClick={() => resolve("quit")}>{t("closePrompt.quit")}</Button>
+            </div>
           </motion.div>
         </motion.div>
       )}

@@ -1,6 +1,6 @@
 # 架构概览
 
-> 相关文件：`main.go`、`backend/router/router.go`、`backend/service/service_manager.go`、`backend/service/scheduler.go`、`backend/service/websocket.go`、`backend/utils/ws_manager.go`、`backend/app/app.go`
+> 相关文件：`main.go`、`backend/router/router.go`、`backend/service/service_manager.go`、`backend/service/scheduler.go`、`backend/service/websocket.go`、`backend/utils/ws_manager.go`、`backend/app/app.go`、`backend/app/close.go`
 
 ## 技术栈
 
@@ -26,6 +26,15 @@
 
 系统托盘只保留启动调度器、停止调度器和退出。`SchedulerService` 在全局调度器状态变化时通知
 `main.go`，同步启动/停止菜单项的可用状态，避免运行态重复启动或停止态无效停止。
+
+关闭窗口的行为由 `main.go` 的 `Common.WindowClosing` 钩子统一处理，自绘关闭按钮、Alt+F4 和任务栏关闭都走这里：
+
+- macOS / Linux：隐藏到托盘，调度和任务继续运行，不询问。
+- Windows：按 `settings.yml` 的 `close_action` 执行。`background` 隐藏到托盘，`quit` 调用
+  `App.Quit()` 走 Wails 正常停机（`ServiceShutdown` 停止调度器、文件监听并关闭数据库）；
+  `ask`（默认，旧配置缺少该键时也是它）向前端发 `close:ask` 事件弹窗询问，前端保存选择后调用
+  `App.ResolveClose` 执行。同一时刻只保留一个弹窗，前端 10 秒内未响应则允许下一次关闭重新询问。
+- 托盘菜单的「退出」在所有平台都直接退出。
 
 前端同时通过两条通道与后端通信：
 

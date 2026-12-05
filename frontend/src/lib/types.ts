@@ -64,6 +64,9 @@ export interface RspWSMessage {
   timestamp?: number;
 }
 
+/** What the close button does on Windows; "ask" prompts until the user chooses. */
+export type CloseAction = "ask" | "background" | "quit";
+
 export interface RspSettings {
   language: string;
   runOnStartup: boolean;
@@ -79,6 +82,8 @@ export interface RspSettings {
   accessToken: string;
   /** Register DaCapo to launch at login. */
   autoStart: boolean;
+  /** Behaviour of the window close button on Windows. */
+  closeAction: CloseAction;
 }
 
 export interface UpdateProgressData {

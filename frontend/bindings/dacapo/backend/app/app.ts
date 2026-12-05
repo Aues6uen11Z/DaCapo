@@ -55,6 +55,14 @@ export function OpenFileExplorer(workDir: string, logPath: string, instanceName:
 }
 
 /**
+ * ResolveClose applies the user's answer to the close prompt. The frontend
+ * saves the chosen preference before calling this.
+ */
+export function ResolveClose(action: string): $CancellablePromise<void> {
+    return $Call.ByID(4189012193, action);
+}
+
+/**
  * SelectDir opens a directory selection dialog and returns the selected path.
  */
 export function SelectDir(): $CancellablePromise<string> {

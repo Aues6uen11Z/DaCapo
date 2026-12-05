@@ -7,6 +7,7 @@
 - [Global Settings](#global-settings)
 - [Task Settings](#task-settings)
 - [Start Running](#start-running)
+- [Closing the Window](#closing-the-window)
 
 ## Create Instance
 
@@ -56,3 +57,12 @@ Note that an instance must be set to ready to be included in the one-click run.
 ![image-20250227201505051](./images/8.png)
 
 You can observe the task execution status through the log panel, and the `logs/dacapo.log` file will also record some coarse-grained information.
+
+## Closing the Window
+
+When you click the close button in the window title bar (or press Alt+F4 on Windows):
+
+- Windows: the first time, DaCapo asks whether to "Close the window and keep running" or "Quit". Your choice is remembered and you are not asked again. To change it, go to "Settings → General → Close Window".
+- macOS / Linux: closing the window keeps DaCapo running in the system tray (the menu bar on macOS), so scheduled tasks are not interrupted.
+
+On every platform, use "Quit" in the tray menu (or Cmd+Q on macOS) to exit completely.

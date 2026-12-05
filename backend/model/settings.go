@@ -10,6 +10,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Values of AppSettings.CloseAction, the behaviour of the window close button on Windows.
+const (
+	// CloseActionAsk prompts on every close until the user picks an action, which is then saved.
+	CloseActionAsk = "ask"
+	// CloseActionBackground hides the window to the tray and keeps running.
+	CloseActionBackground = "background"
+	// CloseActionQuit shuts the application down.
+	CloseActionQuit = "quit"
+)
+
 type AppSettings struct {
 	Language          string `yaml:"language"`
 	RunOnStartup      bool   `yaml:"run_on_startup"`
@@ -22,6 +32,16 @@ type AppSettings struct {
 	ListenRemote      bool   `yaml:"listen_remote"`
 	AccessToken       string `yaml:"access_token"`
 	AutoStart         bool   `yaml:"auto_start"`
+	CloseAction       string `yaml:"close_action"`
+}
+
+// ValidCloseAction reports whether action is a known close preference.
+func ValidCloseAction(action string) bool {
+	switch action {
+	case CloseActionAsk, CloseActionBackground, CloseActionQuit:
+		return true
+	}
+	return false
 }
 
 var settingsFilePath = "settings.yml"
@@ -47,6 +67,7 @@ func loadSettingsFromFile(path string) (*AppSettings, error) {
 		ListenRemote:      false,
 		AccessToken:       "",
 		AutoStart:         false,
+		CloseAction:       CloseActionAsk,
 	} // Create settings directory if it doesn't exist
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return settings, err
@@ -72,6 +93,11 @@ func loadSettingsFromFile(path string) (*AppSettings, error) {
 	if err := yaml.Unmarshal(data, settings); err != nil {
 		utils.Logger.Warn("Failed to parse settings file:", err)
 		return settings, err
+	}
+
+	// An unknown value must not silently pick a behaviour, so fall back to asking.
+	if !ValidCloseAction(settings.CloseAction) {
+		settings.CloseAction = CloseActionAsk
 	}
 
 	// Old settings files may lack newly added keys. Fill them with defaults
@@ -100,6 +126,10 @@ func fillMissingSettings(path string, data []byte, settings *AppSettings) error 
 	}
 	if _, ok := raw["auto_start"]; !ok {
 		settings.AutoStart = false
+		changed = true
+	}
+	if _, ok := raw["close_action"]; !ok {
+		settings.CloseAction = CloseActionAsk
 		changed = true
 	}
 	if changed {
@@ -192,6 +222,12 @@ func UpdateSettings(updates *ReqUpdateSettings) error {
 	}
 	if updates.AutoStart != nil {
 		settings.AutoStart = *updates.AutoStart
+	}
+	if updates.CloseAction != nil {
+		if !ValidCloseAction(*updates.CloseAction) {
+			return errors.New("关闭窗口的方式无效")
+		}
+		settings.CloseAction = *updates.CloseAction
 	}
 
 	// Guard against enabling LAN mode without a token via the UI.

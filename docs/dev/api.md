@@ -92,6 +92,9 @@ curl -X PATCH http://127.0.0.1:48596/api/settings \
 
 注意：开启局域网监听时必须同时传入 `accessToken`，否则后端会拒绝保存。
 
+`closeAction`（`ask` / `background` / `quit`）决定 Windows 上关闭窗口的行为，其他值会被拒绝；
+它只影响桌面窗口，通过 API 修改后下一次关闭窗口即生效。
+
 ### 更新仓库 / 应用更新
 
 ```bash
