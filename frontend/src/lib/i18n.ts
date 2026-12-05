@@ -219,8 +219,8 @@ const zh = {
     shutdown: "关机",
 
     serverChan: "Server 酱",
-    serverChanDesc: "任务失败或调度结束时推送到微信",
-    serverChanPlaceholder: "SendKey",
+    serverChanDesc: "任务失败或调度结束时推送通知（支持 Turbo / Server 酱³ / Max）",
+    serverChanPlaceholder: "SCT / sctp / scx- SendKey",
     serverChanHelp: "如何获取 SendKey",
     showKey: "显示 SendKey",
     hideKey: "隐藏 SendKey",
@@ -511,8 +511,8 @@ const en: Dict = {
     shutdown: "Shut Down",
 
     serverChan: "ServerChan",
-    serverChanDesc: "Push to WeChat when tasks fail or the scheduler ends",
-    serverChanPlaceholder: "SendKey",
+    serverChanDesc: "Push notifications when tasks fail or the scheduler ends (Turbo / SC3 / Max)",
+    serverChanPlaceholder: "SCT / sctp / scx- SendKey",
     serverChanHelp: "How to get a SendKey",
     showKey: "Show SendKey",
     hideKey: "Hide SendKey",

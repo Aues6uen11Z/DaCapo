@@ -449,6 +449,7 @@ components:
           description: Max concurrent background tasks; 0 means unlimited
         serverChanSendKey:
           type: string
+          description: ServerChan SendKey (supports Turbo SCT*, ServerChan 3 sctp*, and ServerChan Max scx-<uid>-<token>)
         listenRemote:
           type: boolean
           description: Enable LAN listening; accessToken must be set whenever listenRemote is true
