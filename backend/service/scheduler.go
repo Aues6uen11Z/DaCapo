@@ -22,7 +22,7 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-var ErrManualStop = errors.New("task manually stopped")
+var ErrManualStop = model.ErrManualStop
 
 // Constants for scheduler configuration
 const (
@@ -43,7 +43,7 @@ func (s *SchedulerService) Toggle() {
 	s.shortcutActionMu.Lock()
 	defer s.shortcutActionMu.Unlock()
 	scheduler := model.GetScheduler()
-	scheduler.AutoClose = false
+	scheduler.SetAutoClose(false)
 	if scheduler.Running() {
 		s.StopAll()
 	} else {
@@ -198,7 +198,7 @@ func (s *SchedulerService) AddSchedulerCrons(c *cron.Cron, instances []model.Ins
 			run.Start(s, names, func(reservation *model.Reservation) {
 				// Set only for a round that really starts, so a skipped round
 				// never allows the auto close that follows a scheduled run.
-				scheduler.AutoClose = true
+				scheduler.SetAutoClose(true)
 				s.StartAllReserved(reservation)
 			})
 		})
@@ -242,7 +242,7 @@ func (s *SchedulerService) UpdateSchedulerState(actionType, instanceName string)
 		if instanceName == "" {
 			// Manual start - disable auto close to prevent unexpected shutdown/hibernate
 			scheduler := model.GetScheduler()
-			scheduler.AutoClose = false
+			scheduler.SetAutoClose(false)
 			go s.StartAll()
 		} else {
 			go s.StartOne(instanceName)
@@ -250,7 +250,7 @@ func (s *SchedulerService) UpdateSchedulerState(actionType, instanceName string)
 	} else if actionType == "stop" {
 		if instanceName == "" {
 			scheduler := model.GetScheduler()
-			scheduler.AutoClose = false
+			scheduler.SetAutoClose(false)
 			s.StopAll()
 		} else {
 			s.stopOne(instanceName, nil)
@@ -336,11 +336,12 @@ func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, wor
 	}
 
 	// Start command
-	if err := cmd.Start(); err != nil {
+	if err := tm.StartCommand(cmd); err != nil {
+		if errors.Is(err, ErrManualStop) {
+			return err
+		}
 		return fmt.Errorf("failed to start command: %w", err)
 	}
-
-	tm.Cmd = cmd
 
 	// Create wait group to ensure both goroutines complete
 	var wg sync.WaitGroup
@@ -359,13 +360,11 @@ func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, wor
 	// Wait for command to complete
 	err = cmd.Wait()
 	wg.Wait()
+	if tm.CommandFinished() {
+		return ErrManualStop
+	}
 
 	if err != nil {
-		if tm.ManualStop {
-			tm.ManualStop = false
-			return ErrManualStop
-		}
-
 		// Build detailed error message with stderr content
 		stderrContent := stderrBuf.String()
 		if stderrContent != "" {

@@ -11,6 +11,8 @@ import (
 // ErrQueueBusy is returned when a queue reset would touch a round in progress.
 var ErrQueueBusy = errors.New("the scheduler or the instance is running or updating")
 
+var ErrManualStop = errors.New("task manually stopped")
+
 // Task status constants
 const (
 	StatusPending  string = "pending"
@@ -57,6 +59,7 @@ type TaskManager struct {
 	// queue first. It is cleared when the user edits the queue, so an
 	// arrangement made after a round runs as it is. It lives in memory only.
 	RoundDone bool
+	cmdMu     sync.Mutex // Protects command start, cancellation and cleanup.
 }
 
 // SwitchRun switches to the next task in the queue and returns its name
@@ -83,12 +86,42 @@ func (tm *TaskManager) RemoveRun() {
 
 // Cancel terminates the current task execution
 func (tm *TaskManager) Cancel() {
+	tm.cmdMu.Lock()
+	defer tm.cmdMu.Unlock()
+
+	tm.ManualStop = true
 	if tm.Cmd != nil && tm.Cmd.Process != nil {
 		if err := tm.Cmd.Process.Kill(); err != nil {
 			utils.Logger.Errorf("[%s]: Failed to kill process: %v", tm.InstanceName, err)
 		}
 	}
-	tm.ManualStop = true
+}
+
+// StartCommand starts and publishes the process in the same step as cancellation.
+func (tm *TaskManager) StartCommand(cmd *exec.Cmd) error {
+	tm.cmdMu.Lock()
+	defer tm.cmdMu.Unlock()
+
+	if tm.ManualStop {
+		tm.ManualStop = false
+		return ErrManualStop
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	tm.Cmd = cmd
+	return nil
+}
+
+// CommandFinished clears the process and consumes its manual-stop flag.
+func (tm *TaskManager) CommandFinished() bool {
+	tm.cmdMu.Lock()
+	defer tm.cmdMu.Unlock()
+
+	manualStop := tm.ManualStop
+	tm.Cmd = nil
+	tm.ManualStop = false
+	return manualStop
 }
 
 // Reservation holds the instances of a scheduled round that has not begun
@@ -105,7 +138,7 @@ type Scheduler struct {
 	CronExpr     string
 	AutoClose    bool
 	CloseFunc    func()
-	mu           sync.Mutex // Used only when updating queues and switching tasks
+	mu           sync.Mutex // Protects scheduler state and task queues.
 	pending      *Reservation
 }
 
@@ -125,9 +158,21 @@ func GetScheduler() *Scheduler {
 }
 
 func (s *Scheduler) TriggerCloseFunc() {
-	if s.AutoClose && s.CloseFunc != nil {
+	if s.CanAutoClose() && s.CloseFunc != nil {
 		s.CloseFunc()
 	}
+}
+
+func (s *Scheduler) SetAutoClose(autoClose bool) {
+	s.mu.Lock()
+	s.AutoClose = autoClose
+	s.mu.Unlock()
+}
+
+func (s *Scheduler) CanAutoClose() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.AutoClose
 }
 
 // Stop halts the scheduler
@@ -349,6 +394,9 @@ func (s *Scheduler) BeginRound(istName string, r *Reservation) error {
 		}
 	}
 
+	tm.cmdMu.Lock()
+	tm.ManualStop = false
+	tm.cmdMu.Unlock()
 	tm.LastError = ""
 	tm.Status = StatusRunning
 	if r != nil {

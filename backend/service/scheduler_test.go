@@ -501,7 +501,7 @@ func TestScheduledRunStart(t *testing.T) {
 		run := &ScheduledRun{}
 		// What the scheduler cron does when it fires.
 		start := func(reservation *model.Reservation) {
-			scheduler.AutoClose = true
+			scheduler.SetAutoClose(true)
 			svc.StartAllReserved(reservation)
 		}
 
@@ -512,7 +512,7 @@ func TestScheduledRunStart(t *testing.T) {
 		if got := runs(t, marker); !slices.Equal(got, []string{"high", "low"}) {
 			t.Fatalf("runs after the first round = %v, want [high low]", got)
 		}
-		if !scheduler.AutoClose {
+		if !scheduler.CanAutoClose() {
 			t.Fatal("a round that started did not allow the auto close")
 		}
 		// The finished round stays in the queue until the next one begins.
@@ -560,7 +560,7 @@ func TestScheduledRunStart(t *testing.T) {
 			seedTask{"next", true, 30, helperCommand(t, marker, "next", 0, 0)},
 		)
 		scheduler := model.GetScheduler()
-		scheduler.AutoClose = false
+		scheduler.SetAutoClose(false)
 
 		// A round from earlier is still running its first task.
 		done := make(chan model.InstanceResult, 1)
@@ -571,7 +571,7 @@ func TestScheduledRunStart(t *testing.T) {
 		run := &ScheduledRun{}
 		start := func(*model.Reservation) {
 			started++
-			scheduler.AutoClose = true
+			scheduler.SetAutoClose(true)
 			svc.StartAll()
 		}
 		if run.Start(svc, []string{"demo"}, start) {
@@ -580,7 +580,7 @@ func TestScheduledRunStart(t *testing.T) {
 		if started != 0 {
 			t.Fatalf("start was called %d times, want none", started)
 		}
-		if scheduler.AutoClose {
+		if scheduler.CanAutoClose() {
 			t.Fatal("a skipped round allowed the auto close")
 		}
 		tm := scheduler.GetTaskManager("demo")
@@ -603,7 +603,7 @@ func TestScheduledRunStart(t *testing.T) {
 
 		// An earlier scheduler round is still in progress.
 		states := wsClient(t)
-		scheduler.AutoClose = true
+		scheduler.SetAutoClose(true)
 		svc.StartAll()
 		waitRuns(t, marker, 1)
 
@@ -615,7 +615,7 @@ func TestScheduledRunStart(t *testing.T) {
 		if started != 0 {
 			t.Fatalf("start was called %d times, want none", started)
 		}
-		if !scheduler.AutoClose {
+		if !scheduler.CanAutoClose() {
 			t.Fatal("the skip changed the auto close state of the running round")
 		}
 
@@ -629,7 +629,7 @@ func TestScheduledRunStart(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		seedInstance(t, "demo", seedTask{"a", true, 30, "echo a"})
 		scheduler := model.GetScheduler()
-		scheduler.AutoClose = true
+		scheduler.SetAutoClose(true)
 
 		started := 0
 		run := &ScheduledRun{}
@@ -639,7 +639,7 @@ func TestScheduledRunStart(t *testing.T) {
 		if started != 0 {
 			t.Fatalf("start was called %d times, want none", started)
 		}
-		if !scheduler.AutoClose {
+		if !scheduler.CanAutoClose() {
 			t.Fatal("the skip changed the auto close state")
 		}
 	})
@@ -721,7 +721,7 @@ func TestScheduledRunReservation(t *testing.T) {
 			seedTask{"next", true, 30, helperCommand(t, marker, "next", 0, 0)},
 		)
 		scheduler := model.GetScheduler()
-		scheduler.AutoClose = false
+		scheduler.SetAutoClose(false)
 		run := &ScheduledRun{}
 		scheduledStart := func(reservation *model.Reservation) { svc.StartOneReserved(reservation, "demo") }
 
@@ -802,11 +802,11 @@ func TestScheduledRunReservation(t *testing.T) {
 		)
 		seedInstance(t, "two", seedTask{"fast", true, 30, helperCommand(t, marker, "fast", 0, 0)})
 		scheduler := model.GetScheduler()
-		scheduler.AutoClose = false
+		scheduler.SetAutoClose(false)
 		states := wsClient(t)
 		run := &ScheduledRun{}
 		scheduledStart := func(reservation *model.Reservation) {
-			scheduler.AutoClose = true
+			scheduler.SetAutoClose(true)
 			svc.StartAllReserved(reservation)
 		}
 		names := []string{"one", "two"}
@@ -817,7 +817,7 @@ func TestScheduledRunReservation(t *testing.T) {
 		first := fireScheduled(run, svc, names, func(reservation *model.Reservation) {
 			close(reserved)
 			<-release
-			scheduler.AutoClose = true
+			scheduler.SetAutoClose(true)
 			svc.StartAllReserved(reservation)
 		})
 		select {

@@ -22,6 +22,8 @@ type Scheduler struct {
 
 `SyncWithDatabase()` 让 `TaskManagers` 与数据库实例保持一致：新实例建 `TaskManager`（初始 `pending`，队列来自 `GetTaskQueue`），已删除实例移除。`GetScheduler()` 每次调用都会同步。
 
+`AutoClose` 通过 `SetAutoClose` / `CanAutoClose` 在 `s.mu` 内读写，手动入口、启动即运行、cron 和 `TriggerCloseFunc` 共用这条同步路径；结束后动作在锁外执行。
+
 ## cron 注册（service.StartScheduler）
 
 桌面 `app.DomReady` 和无头 `backend/server.go` 共用 `service.StartScheduler`，创建**一个** `cron.New()`（本机时区，五段表达式），注册以下任务后 `c.Start()`：
@@ -67,7 +69,7 @@ type Scheduler struct {
 
 录制输入框获得焦点时，经 Wails `App.SetShortcutRecording(true)` 临时释放两个绑定，保证已注册的按键也能录制；输入框或窗口失焦、Esc 或离开页面时恢复，恢复失败也显示错误。全局快捷键占用其他软件的同一按键。Linux Wayland 通过系统 Portal 对话框确认，最终按键以系统选择为准。
 
-`StopForeground` 查询 `Background=false` 且当前运行的第一个实例，复用 `stopOne` → `Scheduler.CancelTask` → `TaskManager.Cancel`，终止该实例当前命令，把当前任务移入终止队列，保留该实例未执行的任务；该实例本轮退出，`runForegroundTasks` 继续后续实例，后台任务和调度器保持运行。没有运行中的前台实例时不做操作；单独手动启动的前台实例也可停止。进程终止沿用现有 `Process.Kill`，`TaskManager.Cmd` 的既有取消/写入数据竞争保持未修复。
+`StopForeground` 查询 `Background=false` 且当前运行的第一个实例，复用 `stopOne` → `Scheduler.CancelTask` → `TaskManager.Cancel`，终止该实例当前命令，把当前任务移入终止队列，保留该实例未执行的任务；该实例本轮退出，`runForegroundTasks` 继续后续实例，后台任务和调度器保持运行。没有运行中的前台实例时不做操作；单独手动启动的前台实例也可停止。进程终止和启动共用 `TaskManager.cmdMu`，沿用现有 `Process.Kill`。
 
 独立后端加浏览器没有 Wails，全局快捷键只保存，不注册也不在窗口内触发；界面显示需使用桌面应用。
 

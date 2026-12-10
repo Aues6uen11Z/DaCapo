@@ -65,6 +65,8 @@ type TaskManager struct {
 - **任务失败**：`startOne` 内 `failWithError` -> `stopOne(name, err)`（err 非 nil）。
   状态置 `failed`，记录 `LastError`，广播日志。
 
+`TaskManager.cmdMu` 同步 `Cancel`、`StartCommand` 与 `CommandFinished`：进程启动和写入 `Cmd` 在同一把锁下完成，启动前收到停止则不再启动；结束后清空 `Cmd` 并消费 `ManualStop`，新一轮开始时也清掉旧标记，避免影响后续任务的真实错误。进程终止仍使用 `Process.Kill`。
+
 ## 全部启动：StartAll
 
 调度级编排（前后台分组、并发限流、结束后动作）见 [scheduler.md](./scheduler.md)。

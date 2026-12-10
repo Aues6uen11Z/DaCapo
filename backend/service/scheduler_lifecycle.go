@@ -35,7 +35,7 @@ func StartScheduler(settings *model.AppSettings, closeApp func()) *cron.Cron {
 
 	if settings.AutoActionTrigger == "scheduled" && settings.AutoActionCron != "" && closeFunc != nil {
 		entryID, err := c.AddFunc(settings.AutoActionCron, func() {
-			if scheduler.AutoClose {
+			if scheduler.CanAutoClose() {
 				closeFunc()
 			}
 		})
@@ -53,7 +53,7 @@ func StartScheduler(settings *model.AppSettings, closeApp func()) *cron.Cron {
 	c.Start()
 	if settings.RunOnStartup {
 		utils.Logger.Info("Run on startup is enabled, starting scheduler")
-		scheduler.AutoClose = true
+		scheduler.SetAutoClose(true)
 		go schedulerService.StartAll()
 	}
 	return c

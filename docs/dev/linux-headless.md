@@ -24,4 +24,4 @@ npm run dev
 
 普通浏览器无法选取后端机器的原生路径，目录/文件按钮改用输入后端绝对路径；日志目录按钮提供路径供复制。版本显示 `0.0.0-dev`，外部链接用浏览器打开。窗口关闭、最小化和最大化不调用原生绑定，macOS 红绿灯坐标返回空值；Windows 关闭询问只由 Wails 事件触发。
 
-Linux 桌面构建另需 GTK4 与 WebKitGTK 6.0；无头验证不能替代 Windows 10 的关闭窗口、掉帧和 Windows x64 产物实机验证。现有 `AutoClose` 和任务命令字段的两处 race 保持未修复。
+Linux 桌面构建另需 GTK4 与 WebKitGTK 6.0；无头验证不能替代 Windows 10 的关闭窗口、掉帧和 Windows x64 产物实机验证。`AutoClose` 与任务命令的启动、取消、清理均已通过锁同步。
