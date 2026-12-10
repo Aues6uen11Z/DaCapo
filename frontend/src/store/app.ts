@@ -150,7 +150,7 @@ export const useApp = create<AppState>((set, get) => ({
         else set({ schedulerRunning: d.state === "running" });
       } else if (d.type === "log" && d.instance_name && d.content !== undefined) {
         const cur = s.logs[d.instance_name] ?? [];
-        let next = [...cur, d.content];
+        let next = [...cur, d.content.replace(/\x1b\[[0-9;]*m/g, "")];
         let base = s.logBase[d.instance_name] ?? 0;
         if (next.length > MAX_LOG_LINES) {
           base += next.length - MAX_LOG_LINES;

@@ -27,7 +27,7 @@ bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
 - **HTTP**：`lib/backend.ts` 用 `fetch` 请求 `http://localhost:48596/api`，
   统一校验 `code`，非 0 时抛出 `detail`。局域网模式下自动附带 `Authorization: Bearer <token>`。
 - **WebSocket**：单条连接 `ws://localhost:48596/api/ws`（局域网模式加 `?token=`）。
-  调度消息（`state`/`queue`/`log`/`file_change`/`instances_changed`）进入 store；
+  调度消息（`state`/`queue`/`log`/`file_change`/`instances_changed`）进入 store；日志入缓冲前去掉 SGR ANSI 颜色码（`ESC[...m`）。
   应用更新消息（`update_*`/`restart`/`upgrade`）按 `type` 分发给更新状态机。断线后 5 秒重连。
 - **Wails 绑定**：`frontend/bindings/dacapo/backend/app` 提供 `GetVersion`、`GetAccessToken`、
   `SelectDir`/`SelectFile`、`OpenFileExplorer`、`ResolveClose`；`@wailsio/runtime` 用于打开外部链接。
@@ -58,7 +58,7 @@ bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
 - `InstanceView.tsx`：单个实例的容器，在 Home 与各配置页之间切换。
 - `HomeView.tsx`：运行概览、任务队列与日志控制台。左侧「运行 / 等待 / 终止」一列默认宽 264px（窗口宽度 1060px 以下 238px，860px 以下 216px，700px 以下占满整行并排到日志上方），其余宽度留给日志面板；该宽度不可配置。等待和终止队列默认不显示空状态文案，仍保留拖拽放置区域。等待队列标题栏的「全部移至终止」旁有重置按钮，调用 `backend.resetQueue(inst)` 按启用状态和优先级重建当前实例的队列；调度器运行中或该实例运行 / 更新中时按钮禁用。
 - `ConfigView.tsx`：按菜单 / 任务渲染配置项。
-- `LogPanel.tsx`：实时日志面板。原样显示日志，不拆分时间或级别；`lib/logHighlight.ts` 按关键词/Token（时间、级别、路径、URL、数字、字符串等）给行内片段着色，只改颜色不改文本，规则与配色沿用旧版 `logHighlight.ts`。仅在有日志行匹配警告或错误关键词时提供整行级别筛选。无日志时留空，筛选无结果时提示没有匹配的日志。
+- `LogPanel.tsx`：实时日志面板。去掉 SGR ANSI 颜色码后显示其余日志文本，不拆分时间或级别；`lib/logHighlight.ts` 按关键词/Token（时间、级别、路径、URL、数字、字符串等）给行内片段着色，只改颜色不改文本，规则与配色沿用旧版 `logHighlight.ts`。仅在有日志行匹配警告或错误关键词时提供整行级别筛选。无日志时留空，筛选无结果时提示没有匹配的日志。
 
   日志缓冲上限 5000 行，面板一次只挂载最新的 500 行，顶部「显示更早的 N 行」按钮每批加载 500 行并保持阅读位置；阅读旧日志期间若缓冲到达上限，挂载窗口会向前扩展以保持首行不动，回到底部后恢复为一批；行数统计、关键词筛选和复制仍基于全部缓冲。行以绝对行号（`logBase` + 下标）为 key，缓冲到达上限丢弃旧行时不会整表重建；入场动画只用于面板挂载之后到达的行。这样打开设置、切换页面或实例时不会为数千行日志付出挂载和动画成本。
 - `Overlays.tsx`：toast、应用更新弹窗、Windows 关闭询问弹窗、无实例时的欢迎页、启动画面。启动画面使用原项目图标，不另加装饰圆环。
