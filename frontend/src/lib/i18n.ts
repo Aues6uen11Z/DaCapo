@@ -2,6 +2,11 @@
 export type Lang = "zh-CN" | "en-US";
 
 const zh = {
+  browser: {
+    directory: "请输入后端所在机器上的目录绝对路径",
+    file: "请输入后端所在机器上的文件绝对路径",
+    logPath: "复制日志目录路径，在后端所在机器上打开（相对路径以启动目录为基准）",
+  },
   errors: {
     notFound: "页面不存在",
     goHome: "返回主页",
@@ -310,6 +315,11 @@ const zh = {
 type Dict = typeof zh;
 
 const en: Dict = {
+  browser: {
+    directory: "Enter the absolute directory path on the backend machine",
+    file: "Enter the absolute file path on the backend machine",
+    logPath: "Copy the log directory path and open it on the backend machine (relative to its working directory)",
+  },
   errors: {
     notFound: "Page not found",
     goHome: "Back to home",

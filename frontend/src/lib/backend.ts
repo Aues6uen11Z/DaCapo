@@ -7,6 +7,7 @@ import type {
   RspGetInstance, RspSettings, RspWSMessage, TaskQueue, Translation,
 } from "./types";
 import { createMockBackend } from "./mock";
+import { detectLang, translate } from "./i18n";
 
 export interface Backend {
   mode: "live" | "demo";
@@ -38,11 +39,8 @@ export interface Backend {
   openURL(url: string): void;
 }
 
-const API = "http://localhost:48596/api";
-const WS = "ws://localhost:48596/api/ws";
-
 // Access token for LAN mode. Empty in local mode, so no credential is sent.
-let accessToken = "";
+let accessToken = import.meta.env.VITE_DACAPO_ACCESS_TOKEN || "";
 
 /**
  * True when running inside the Wails webview; false in a plain browser. Importing
@@ -50,6 +48,9 @@ let accessToken = "";
  * (which carries the OS) proves the native side is there.
  */
 export const inWails = (): boolean => Boolean((window as unknown as { _wails?: { environment?: unknown } })._wails?.environment);
+
+const API = inWails() ? "http://localhost:48596/api" : "/api";
+const WS = inWails() ? "ws://localhost:48596/api/ws" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`;
 
 async function request(method: string, path: string, body?: unknown, query?: Record<string, string>) {
   const qs = query ? "?" + new URLSearchParams(query).toString() : "";
@@ -133,10 +134,13 @@ function createLiveBackend(): Backend {
       if (ws?.readyState !== WebSocket.OPEN) throw new Error("WebSocket is not connected");
       ws.send(JSON.stringify({ type, data }));
     },
-    getVersion: async () => (await App.GetVersion()) ?? "*",
-    selectDir: async () => App.SelectDir(),
-    selectFile: async () => App.SelectFile(),
-    openFileExplorer: async (a, b, c) => { await App.OpenFileExplorer(a, b, c); },
+    getVersion: async () => inWails() ? (await App.GetVersion()) ?? "*" : "0.0.0-dev",
+    selectDir: async () => inWails() ? App.SelectDir() : window.prompt(translate(detectLang(), "browser.directory")) || "",
+    selectFile: async () => inWails() ? App.SelectFile() : window.prompt(translate(detectLang(), "browser.file")) || "",
+    openFileExplorer: async (a, b, c) => {
+      if (inWails()) await App.OpenFileExplorer(a, b, c);
+      else window.prompt(translate(detectLang(), "browser.logPath"), b ? (b.startsWith("/") ? b : `${a}/${b}`) : `logs/${c}`);
+    },
     openURL: (url) => {
       if (inWails()) void Browser.OpenURL(url);
       else window.open(url, "_blank", "noopener");
@@ -148,7 +152,7 @@ async function ping(timeout: number) {
   const ctl = new AbortController();
   const id = setTimeout(() => ctl.abort(), timeout);
   try {
-    await fetch(`${API}/settings`, { signal: ctl.signal });
+    await fetch(`${API}/settings`, { signal: ctl.signal, headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
     return true;
   } catch {
     return false;

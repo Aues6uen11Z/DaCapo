@@ -14,10 +14,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile(), wails("./bindings")],
   // `wails3 dev` passes the port it expects; a bare `npm run dev` keeps the old default.
   server: {
-    host: "localhost",
+    host: "127.0.0.1",
     port: Number(process.env.WAILS_VITE_PORT) || 33204,
     strictPort: true,
-    proxy: { "/api": { target: "http://127.0.0.1:48596", changeOrigin: true } },
+    proxy: { "/api": { target: "http://127.0.0.1:48596", changeOrigin: true, ws: true } },
   },
   resolve: {
     alias: {

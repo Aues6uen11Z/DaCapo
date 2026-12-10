@@ -1,6 +1,6 @@
 # 架构概览
 
-> 相关文件：`main.go`、`backend/router/router.go`、`backend/service/service_manager.go`、`backend/service/scheduler.go`、`backend/service/websocket.go`、`backend/utils/ws_manager.go`、`backend/app/app.go`、`backend/app/close.go`
+> 相关文件：`main.go`、`backend/server.go`、`backend/router/router.go`、`backend/service/service_manager.go`、`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/service/websocket.go`、`backend/utils/ws_manager.go`、`backend/app/app.go`、`backend/app/close.go`
 
 ## 技术栈
 
@@ -40,6 +40,9 @@
 
 - **HTTP**：`fetch` 请求 `http://localhost:48596/api/*`（见 `frontend/src/lib/backend.ts`）。
 - **WebSocket**：连接 `ws://localhost:48596/api/ws`，接收实时状态/队列/日志推送。
+
+普通浏览器通过 Vite 的同源 `/api` 与 `/api/ws` 代理访问独立 `backend/server.go` 后端。
+两个入口共用 `service.StartScheduler`；无头入口处理 `SIGINT` / `SIGTERM` 并释放 cron、任务、文件监听和数据库，见 [Linux 无头开发](./linux-headless.md)。
 
 > 注意：Wails 绑定（`backend/app`）目前主要用于版本查询、读取访问令牌和原生对话框，
 > 业务交互基本走 Gin HTTP + WS，而非 Wails 的方法绑定。

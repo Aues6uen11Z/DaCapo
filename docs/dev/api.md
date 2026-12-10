@@ -1,9 +1,11 @@
 # DaCapo HTTP API
 
-> 相关文件：`backend/router/router.go`、`backend/controller/openapi.yaml`、`backend/controller/openapi_ctrl.go`
+> 相关文件：`backend/router/router.go`、`backend/controller/openapi.yaml`、`backend/controller/openapi_ctrl.go`、`frontend/vite.config.ts`
 
 DaCapo 后端是 Gin，监听 `:48596`。所有业务接口挂在 `/api` 下，返回 JSON。AI
 agent 不需要源码——运行中的实例就自带完整契约。
+
+无头开发时，Vite 将浏览器同源 `/api`（含 WebSocket）代理到后端，开发来源允许 `localhost:33204` 与 `127.0.0.1:33204`，保留 Wails 的原有来源。
 
 ## 运行时自省
 
@@ -15,8 +17,8 @@ curl http://127.0.0.1:48596/api/openapi.json   # 完整 OpenAPI 3.0 契约
 
 ## 鉴权
 
-- 本地模式：`settings.yml` 中 `listen_remote: false`，无需鉴权。
-- 局域网模式：`listen_remote: true`，请求需带 `Authorization: Bearer <access_token>`。
+- `settings.yml` 中 `access_token` 为空时无需鉴权；非空时请求需带 `Authorization: Bearer <access_token>`，本地监听也执行此校验。
+- `listen_remote` 只控制监听范围；局域网监听必须设置非空令牌。
 - WebSocket：浏览器外的客户端无法自定义请求头，令牌通过 `ws://.../api/ws?token=<token>` 传递。
 
 ```bash

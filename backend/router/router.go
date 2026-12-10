@@ -78,7 +78,7 @@ func SetupRouter() *gin.Engine {
 		// http://wails.localhost is the Windows webview. The macOS and Linux
 		// webview uses the custom scheme wails://localhost, which gin-cors only
 		// accepts through AllowOriginFunc; without it the embedded UI gets 403.
-		AllowOrigins:     []string{"http://wails.localhost", "http://wails.localhost:34115", "http://localhost:33204"},
+		AllowOrigins:     []string{"http://wails.localhost", "http://wails.localhost:34115", "http://localhost:33204", "http://127.0.0.1:33204"},
 		AllowOriginFunc:  func(origin string) bool { return origin == "wails://localhost" },
 		AllowMethods:     []string{"GET", "POST", "DELETE", "PATCH", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Upgrade", "Connection", "Authorization"},

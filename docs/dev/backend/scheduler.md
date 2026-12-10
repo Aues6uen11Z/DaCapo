@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -22,23 +22,23 @@ type Scheduler struct {
 
 `SyncWithDatabase()` 让 `TaskManagers` 与数据库实例保持一致：新实例建 `TaskManager`（初始 `pending`，队列来自 `GetTaskQueue`），已删除实例移除。`GetScheduler()` 每次调用都会同步。
 
-## cron 注册（app.DomReady）
+## cron 注册（service.StartScheduler）
 
-启动时在 `app.DomReady` 里创建**一个** `cron.New()`（本机时区，五段表达式），注册以下任务后 `c.Start()`：
+桌面 `app.DomReady` 和无头 `backend/server.go` 共用 `service.StartScheduler`，创建**一个** `cron.New()`（本机时区，五段表达式），注册以下任务后 `c.Start()`：
 
 1. **实例级运行 cron**：每个 `Ready` 且 `CronExpr != ""` 的实例注册一个 job，到点经
    `ScheduledRun.Start([]string{name}, ...)` 预约该实例后 `StartOneReserved`，开始新一轮（队列在开始时准备，见
    [队列与新一轮](#队列与新一轮)）。注意：走的是单实例启动，**不**置 `AutoClose`，因此不会触发结束后动作。
-2. **启动即运行 / 调度器运行 cron**（二选一）：
+2. **启动即运行 / 调度器运行 cron**：
    - `settings.RunOnStartup == true`：置 `AutoClose=true`，`go StartAll()`。
-   - 否则 `settings.SchedulerCron != ""`：注册 cron job，到点经 `ScheduledRun.Start(readyInstanceNames(), ...)`
+   - `settings.SchedulerCron != ""`：注册 cron job，到点经 `ScheduledRun.Start(readyInstanceNames(), ...)`
      预约当前就绪实例后，在启动回调里置 `AutoClose=true` 并 `StartAllReserved`。
      就绪实例列表在 cron 触发时读取；读取失败则本次跳过。
 3. **结束后动作**（见下）。
 
 前两类由 `SchedulerService.AddSchedulerCrons(c, instances, settings.SchedulerCron)`（`backend/service/scheduler.go`）注册，
 不依赖 Wails，测试里用同一个 `cron.New()` 驱动它。
-注册前有 `time.Sleep(3 * time.Second)`，给前端就绪留时间。
+桌面入口注册前有 `time.Sleep(3 * time.Second)`，给前端就绪留时间；无头入口直接注册。结束后动作先接线，再启动 cron 和启动即运行；退出时停止 cron。
 
 ## 全部启动：StartAll
 
@@ -142,7 +142,7 @@ type Scheduler struct {
 | `auto_action_type` | `close_app` / `hibernate` / `shutdown` / `none` | 动作类型 |
 | `auto_action_cron` | cron 表达式 | `scheduled` 模式下到点执行 |
 
-`DomReady` 据 `auto_action_type` 选 `closeFunc`（`utils.CloseApp`/`Hibernate`/`Shutdown`，`none` 则为 nil）：
+`StartScheduler` 据 `auto_action_type` 选 `closeFunc`（入口提供的关闭函数 / `Hibernate` / `Shutdown`，`none` 则为 nil）；桌面使用 `utils.CloseApp`，无头入口触发正常停机：
 
 - `trigger == "scheduled"` 且 cron 与 closeFunc 都非空：注册 cron job，到点时**若 `AutoClose` 为真**才执行 `closeFunc()`。
 - `trigger == "scheduler_end"`：把 `closeFunc` 赋给 `scheduler.CloseFunc`，

@@ -19,7 +19,9 @@ import (
 var Version = "0.0.0-dev"
 
 // App is the Wails service exposed to the frontend.
-type App struct{}
+type App struct {
+	cron *cron.Cron
+}
 
 // NewApp creates a new App application struct
 func NewApp() *App {
@@ -70,6 +72,9 @@ func (a *App) ServiceStartup(_ context.Context, _ application.ServiceOptions) er
 
 // ServiceShutdown stops background work before the process exits.
 func (a *App) ServiceShutdown() error {
+	if a.cron != nil {
+		a.cron.Stop()
+	}
 	service.GetServiceManager().SchedulerService().StopAll()
 
 	fileWatcher := controller.GetFileWatcher()
@@ -124,52 +129,8 @@ func (a *App) DomReady() {
 		}
 	}
 
-	var instances []model.InstanceInfo
-	if err := model.GetAllInstances(&instances); err != nil {
-		utils.Logger.Error("Failed to get all instances:", err)
-		return
-	}
-
-	schedulerService := service.GetServiceManager().SchedulerService()
-	c := cron.New()
-	schedulerService.AddSchedulerCrons(c, instances, settings.SchedulerCron)
-
 	time.Sleep(3 * time.Second)
-	scheduler := model.GetScheduler()
-	if settings.RunOnStartup {
-		utils.Logger.Info("Run on startup is enabled, starting scheduler")
-		scheduler.AutoClose = true
-		go schedulerService.StartAll()
-	}
-
-	var closeFunc func()
-	switch settings.AutoActionType {
-	case "close_app":
-		closeFunc = utils.CloseApp
-	case "hibernate":
-		closeFunc = func() { runPowerAction("hibernation", platform.Hibernate) }
-	case "shutdown":
-		closeFunc = func() { runPowerAction("shutdown", platform.Shutdown) }
-	}
-
-	if settings.AutoActionTrigger == "scheduled" && settings.AutoActionCron != "" && closeFunc != nil {
-		entryID, err := c.AddFunc(settings.AutoActionCron, func() {
-			if scheduler.AutoClose {
-				closeFunc()
-			}
-		})
-		if err != nil {
-			utils.Logger.Errorf("Failed to add auto close cron job: %v", err)
-		} else {
-			entry := c.Entry(entryID)
-			nextRun := entry.Schedule.Next(time.Now()).Format("2006-01-02 15:04:05")
-			utils.Logger.Infof("Auto close cron job added: %s, next run at %s", settings.AutoActionCron, nextRun)
-		}
-	} else if settings.AutoActionTrigger == "scheduler_end" {
-		scheduler.CloseFunc = closeFunc
-	}
-
-	c.Start()
+	a.cron = service.StartScheduler(settings, utils.CloseApp)
 }
 
 // SelectDir opens a directory selection dialog and returns the selected path.

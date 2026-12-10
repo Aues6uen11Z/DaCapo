@@ -12,6 +12,7 @@
 | 想了解 | 读这个 |
 | --- | --- |
 | 整体架构、技术栈、一次请求的链路 | [architecture.md](./architecture.md) |
+| Linux 无桌面启动 Go 后端与 Vite | [linux-headless.md](./linux-headless.md) |
 | ServiceManager 依赖注入、各 Service 职责 | [architecture.md](./architecture.md#服务层与依赖注入) |
 | WebSocket 实时通信、消息类型、广播路径 | [architecture.md](./architecture.md#websocket-实时通信) |
 | 实例状态机、启动/停止/重启 | [backend/instance.md](./backend/instance.md) |
