@@ -217,7 +217,7 @@ func wsClient(t *testing.T) <-chan map[string]any {
 func TestSchedulerServiceResetQueues(t *testing.T) {
 	t.Run("pushes the rebuilt queue and state to the clients", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
-		seedInstance(t, "demo", seedTask{"low", true, 1, "echo low"}, seedTask{"off", false, 9, "echo off"}, seedTask{"high", true, 5, "echo high"})
+		seedInstance(t, "demo", seedTask{"low", true, 30, "echo low"}, seedTask{"off", false, 22, "echo off"}, seedTask{"high", true, 26, "echo high"})
 		model.GetScheduler().UpdateQueue(map[string]model.TaskQueue{"demo": {Stopped: []string{"high", "low", "off"}}})
 
 		messages := wsClient(t)
@@ -256,8 +256,8 @@ func TestSchedulerServiceResetQueues(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"slow", true, 2, helperCommand(t, marker, "slow", 5000, 0)},
-			seedTask{"next", true, 1, helperCommand(t, marker, "next", 0, 0)},
+			seedTask{"slow", true, 29, helperCommand(t, marker, "slow", 5000, 0)},
+			seedTask{"next", true, 30, helperCommand(t, marker, "next", 0, 0)},
 		)
 
 		done := make(chan model.InstanceResult, 1)
@@ -288,9 +288,9 @@ func TestStartOneRounds(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"low", true, 1, helperCommand(t, marker, "low", 0, 0)},
-			seedTask{"off", false, 9, helperCommand(t, marker, "off", 0, 0)},
-			seedTask{"high", true, 5, helperCommand(t, marker, "high", 0, 0)},
+			seedTask{"low", true, 30, helperCommand(t, marker, "low", 0, 0)},
+			seedTask{"off", false, 22, helperCommand(t, marker, "off", 0, 0)},
+			seedTask{"high", true, 26, helperCommand(t, marker, "high", 0, 0)},
 		)
 
 		// First round: active tasks run by priority, the disabled one never does.
@@ -320,7 +320,7 @@ func TestStartOneRounds(t *testing.T) {
 	t.Run("a manual start of all instances prepares the next round as well", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"a", true, 1, helperCommand(t, marker, "a", 0, 0)})
+		seedInstance(t, "demo", seedTask{"a", true, 30, helperCommand(t, marker, "a", 0, 0)})
 		states := wsClient(t)
 
 		for round := 1; round <= 2; round++ {
@@ -340,8 +340,8 @@ func TestStartOneRounds(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"a", true, 2, helperCommand(t, marker, "a", 0, 0)},
-			seedTask{"b", true, 1, helperCommand(t, marker, "b", 0, 0)},
+			seedTask{"a", true, 29, helperCommand(t, marker, "a", 0, 0)},
+			seedTask{"b", true, 30, helperCommand(t, marker, "b", 0, 0)},
 		)
 		if result := svc.startOne("demo", nil); !result.Success {
 			t.Fatalf("first round failed: %+v", result)
@@ -361,7 +361,7 @@ func TestStartOneRounds(t *testing.T) {
 	t.Run("a queue the user emptied after a round stays empty", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"a", true, 1, helperCommand(t, marker, "a", 0, 0)})
+		seedInstance(t, "demo", seedTask{"a", true, 30, helperCommand(t, marker, "a", 0, 0)})
 		if result := svc.startOne("demo", nil); !result.Success {
 			t.Fatalf("first round failed: %+v", result)
 		}
@@ -380,8 +380,8 @@ func TestStartOneRounds(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"slow", true, 2, helperCommand(t, marker, "slow", 5000, 0)},
-			seedTask{"next", true, 1, helperCommand(t, marker, "next", 0, 0)},
+			seedTask{"slow", true, 29, helperCommand(t, marker, "slow", 5000, 0)},
+			seedTask{"next", true, 30, helperCommand(t, marker, "next", 0, 0)},
 		)
 
 		// The user stops the round during its first task.
@@ -414,8 +414,8 @@ func TestStartOneRounds(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"bad", true, 2, helperCommand(t, marker, "bad", 0, 1)},
-			seedTask{"later", true, 1, helperCommand(t, marker, "later", 0, 0)},
+			seedTask{"bad", true, 29, helperCommand(t, marker, "bad", 0, 1)},
+			seedTask{"later", true, 30, helperCommand(t, marker, "later", 0, 0)},
 		)
 
 		if result := svc.startOne("demo", nil); result.Success {
@@ -492,9 +492,9 @@ func TestScheduledRunStart(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"low", true, 1, helperCommand(t, marker, "low", 0, 0)},
-			seedTask{"off", false, 9, helperCommand(t, marker, "off", 0, 0)},
-			seedTask{"high", true, 5, helperCommand(t, marker, "high", 0, 0)},
+			seedTask{"low", true, 30, helperCommand(t, marker, "low", 0, 0)},
+			seedTask{"off", false, 22, helperCommand(t, marker, "off", 0, 0)},
+			seedTask{"high", true, 26, helperCommand(t, marker, "high", 0, 0)},
 		)
 		scheduler := model.GetScheduler()
 		states := wsClient(t)
@@ -533,8 +533,8 @@ func TestScheduledRunStart(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"a", true, 2, helperCommand(t, marker, "a", 0, 0)},
-			seedTask{"b", true, 1, helperCommand(t, marker, "b", 0, 0)},
+			seedTask{"a", true, 29, helperCommand(t, marker, "a", 0, 0)},
+			seedTask{"b", true, 30, helperCommand(t, marker, "b", 0, 0)},
 		)
 		run := &ScheduledRun{}
 		// What an instance cron does when it fires.
@@ -556,8 +556,8 @@ func TestScheduledRunStart(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"slow", true, 2, helperCommand(t, marker, "slow", 5000, 0)},
-			seedTask{"next", true, 1, helperCommand(t, marker, "next", 0, 0)},
+			seedTask{"slow", true, 29, helperCommand(t, marker, "slow", 5000, 0)},
+			seedTask{"next", true, 30, helperCommand(t, marker, "next", 0, 0)},
 		)
 		scheduler := model.GetScheduler()
 		scheduler.AutoClose = false
@@ -598,7 +598,7 @@ func TestScheduledRunStart(t *testing.T) {
 	t.Run("skips the round while the scheduler is still running", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"slow", true, 1, helperCommand(t, marker, "slow", 5000, 0)})
+		seedInstance(t, "demo", seedTask{"slow", true, 30, helperCommand(t, marker, "slow", 5000, 0)})
 		scheduler := model.GetScheduler()
 
 		// An earlier scheduler round is still in progress.
@@ -627,7 +627,7 @@ func TestScheduledRunStart(t *testing.T) {
 
 	t.Run("skips the round when the reservation fails for another reason", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1, "echo a"})
+		seedInstance(t, "demo", seedTask{"a", true, 30, "echo a"})
 		scheduler := model.GetScheduler()
 		scheduler.AutoClose = true
 
@@ -647,7 +647,7 @@ func TestScheduledRunStart(t *testing.T) {
 	t.Run("skips a trigger that arrives while the previous one is still starting", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"slow", true, 1, helperCommand(t, marker, "slow", 1000, 0)})
+		seedInstance(t, "demo", seedTask{"slow", true, 30, helperCommand(t, marker, "slow", 1000, 0)})
 		run := &ScheduledRun{}
 		// Counted atomically: the first round is still running when it is read.
 		var started atomic.Int32
@@ -717,8 +717,8 @@ func TestScheduledRunReservation(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"slow", true, 2, helperCommand(t, marker, "slow", 1500, 0)},
-			seedTask{"next", true, 1, helperCommand(t, marker, "next", 0, 0)},
+			seedTask{"slow", true, 29, helperCommand(t, marker, "slow", 1500, 0)},
+			seedTask{"next", true, 30, helperCommand(t, marker, "next", 0, 0)},
 		)
 		scheduler := model.GetScheduler()
 		scheduler.AutoClose = false
@@ -796,11 +796,11 @@ func TestScheduledRunReservation(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "one",
-			seedTask{"low", true, 1, helperCommand(t, marker, "low", 0, 0)},
-			seedTask{"off", false, 9, helperCommand(t, marker, "off", 0, 0)},
-			seedTask{"high", true, 5, helperCommand(t, marker, "high", 0, 0)},
+			seedTask{"low", true, 30, helperCommand(t, marker, "low", 0, 0)},
+			seedTask{"off", false, 22, helperCommand(t, marker, "off", 0, 0)},
+			seedTask{"high", true, 26, helperCommand(t, marker, "high", 0, 0)},
 		)
-		seedInstance(t, "two", seedTask{"fast", true, 1, helperCommand(t, marker, "fast", 0, 0)})
+		seedInstance(t, "two", seedTask{"fast", true, 30, helperCommand(t, marker, "fast", 0, 0)})
 		scheduler := model.GetScheduler()
 		scheduler.AutoClose = false
 		states := wsClient(t)
@@ -876,7 +876,7 @@ func TestScheduledRunReservation(t *testing.T) {
 	t.Run("a reservation is released when the scheduled round cannot begin", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"a", true, 1, helperCommand(t, marker, "a", 0, 0)})
+		seedInstance(t, "demo", seedTask{"a", true, 30, helperCommand(t, marker, "a", 0, 0)})
 		scheduler := model.GetScheduler()
 		run := &ScheduledRun{}
 
@@ -1000,9 +1000,9 @@ func TestAddSchedulerCrons(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"low", true, 1, helperCommand(t, marker, "low", 0, 0)},
-			seedTask{"off", false, 9, helperCommand(t, marker, "off", 0, 0)},
-			seedTask{"high", true, 5, helperCommand(t, marker, "high", 0, 0)},
+			seedTask{"low", true, 30, helperCommand(t, marker, "low", 0, 0)},
+			seedTask{"off", false, 22, helperCommand(t, marker, "off", 0, 0)},
+			seedTask{"high", true, 26, helperCommand(t, marker, "high", 0, 0)},
 		)
 		setCron(t, "demo", "@every 1s")
 
@@ -1022,11 +1022,11 @@ func TestAddSchedulerCrons(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "one",
-			seedTask{"low", true, 1, helperCommand(t, marker, "low", 0, 0)},
-			seedTask{"off", false, 9, helperCommand(t, marker, "off", 0, 0)},
-			seedTask{"high", true, 5, helperCommand(t, marker, "high", 0, 0)},
+			seedTask{"low", true, 30, helperCommand(t, marker, "low", 0, 0)},
+			seedTask{"off", false, 22, helperCommand(t, marker, "off", 0, 0)},
+			seedTask{"high", true, 26, helperCommand(t, marker, "high", 0, 0)},
 		)
-		seedInstance(t, "two", seedTask{"fast", true, 1, helperCommand(t, marker, "fast", 0, 0)})
+		seedInstance(t, "two", seedTask{"fast", true, 30, helperCommand(t, marker, "fast", 0, 0)})
 
 		stop := runCron(t, svc, "@every 1s")
 		waitRunsWithin(t, marker, 4, 30*time.Second)
@@ -1042,7 +1042,7 @@ func TestAddSchedulerCrons(t *testing.T) {
 	t.Run("a failed instance is tried again by the next scheduled round", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"bad", true, 1, helperCommand(t, marker, "bad", 0, 1)})
+		seedInstance(t, "demo", seedTask{"bad", true, 30, helperCommand(t, marker, "bad", 0, 1)})
 		setCron(t, "demo", "@every 1s")
 
 		stop := runCron(t, svc, "")
@@ -1062,7 +1062,7 @@ func TestAddSchedulerCrons(t *testing.T) {
 	t.Run("a trigger that arrives while a round runs is skipped", func(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
-		seedInstance(t, "demo", seedTask{"slow", true, 1, helperCommand(t, marker, "slow", 3000, 0)})
+		seedInstance(t, "demo", seedTask{"slow", true, 30, helperCommand(t, marker, "slow", 3000, 0)})
 		setCron(t, "demo", "@every 1s")
 
 		// The cron fires at least twice while the first round is still running.
@@ -1081,8 +1081,8 @@ func TestAddSchedulerCrons(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo",
-			seedTask{"low", true, 1, helperCommand(t, marker, "low", 0, 0)},
-			seedTask{"high", true, 5, helperCommand(t, marker, "high", 0, 0)},
+			seedTask{"low", true, 30, helperCommand(t, marker, "low", 0, 0)},
+			seedTask{"high", true, 26, helperCommand(t, marker, "high", 0, 0)},
 		)
 		setCron(t, "demo", "@every 1s")
 

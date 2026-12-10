@@ -30,6 +30,9 @@ func InitDB() {
 	if err := migrateOrder(); err != nil {
 		utils.Logger.Warnf("Failed to migrate order: %v", err)
 	}
+	if err := migratePriority(); err != nil {
+		utils.Logger.Fatal("Failed to migrate task priorities: ", err)
+	}
 
 	utils.Logger.Info("Database initialized")
 }

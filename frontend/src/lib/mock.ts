@@ -21,26 +21,26 @@ const specs: InstSpec[] = [
     remote: { repo: "https://github.com/Aues6uen11Z/DaCapoExample", env: "daily-ops" },
     menus: [
       { key: "Workflow", zh: "工作流", tasks: [
-        { key: "SyncAssets", zh: "资源同步", cmd: "py main.py --task sync", pr: 31, groups: [
+        { key: "SyncAssets", zh: "资源同步", cmd: "py main.py --task sync", pr: 0, groups: [
           { key: "Sync", zh: "同步选项", help: "设置同步来源与校验策略。", items: [
             ["source", "来源目录", "folder", "./workspace/assets"],
             ["mode", "同步模式", "select", "incremental", ["incremental", "full"], undefined, { incremental: "增量同步", full: "完整同步" }],
             ["verify", "校验文件", "checkbox", true],
           ] },
         ] },
-        { key: "VerifyEnvironment", zh: "环境检查", cmd: "py main.py --task verify", pr: 24 },
-        { key: "BuildReport", zh: "生成报告", cmd: "py main.py --task report", pr: 16, groups: [
+        { key: "VerifyEnvironment", zh: "环境检查", cmd: "py main.py --task verify", pr: 7 },
+        { key: "BuildReport", zh: "生成报告", cmd: "py main.py --task report", pr: 15, groups: [
           { key: "Output", zh: "输出", items: [["directory", "报告目录", "folder", "./reports"], ["format", "报告格式", "select", "html", ["html", "json"]]] },
         ] },
-        { key: "CollectMetrics", zh: "采集指标", cmd: "py main.py --task metrics", pr: 20 },
-        { key: "RotateLogs", zh: "轮转日志", cmd: "py main.py --task rotate", pr: 12 },
-        { key: "DispatchSummary", zh: "发送摘要", cmd: "py main.py --task summary", pr: 8 },
-        { key: "NotifyChannel", zh: "发送通知", cmd: "py main.py --task notify", pr: 6 },
+        { key: "CollectMetrics", zh: "采集指标", cmd: "py main.py --task metrics", pr: 11 },
+        { key: "RotateLogs", zh: "轮转日志", cmd: "py main.py --task rotate", pr: 19 },
+        { key: "DispatchSummary", zh: "发送摘要", cmd: "py main.py --task summary", pr: 23 },
+        { key: "NotifyChannel", zh: "发送通知", cmd: "py main.py --task notify", pr: 25 },
       ] },
       { key: "Maintenance", zh: "维护", tasks: [
-        { key: "CleanArchive", zh: "归档清理", cmd: "py main.py --task clean", active: false, pr: 5 },
-        { key: "VerifyManifest", zh: "校验清单", cmd: "py main.py --task manifest", active: false, pr: 4 },
-        { key: "PruneCache", zh: "清理缓存", cmd: "py main.py --task prune", active: false, pr: 3 },
+        { key: "CleanArchive", zh: "归档清理", cmd: "py main.py --task clean", active: false, pr: 26 },
+        { key: "VerifyManifest", zh: "校验清单", cmd: "py main.py --task manifest", active: false, pr: 27 },
+        { key: "PruneCache", zh: "清理缓存", cmd: "py main.py --task prune", active: false, pr: 28 },
       ] },
     ],
   },
@@ -48,10 +48,10 @@ const specs: InstSpec[] = [
     name: "备份计划", tpl: "BackupPlan", bg: true, cron: "30 4 * * *", dir: "D:/Scripts/BackupPlan", ready: true,
     menus: [
       { key: "Snapshots", zh: "快照", tasks: [
-        { key: "CreateSnapshot", zh: "创建快照", cmd: "py backup.py snapshot", pr: 24, groups: [
+        { key: "CreateSnapshot", zh: "创建快照", cmd: "py backup.py snapshot", pr: 7, groups: [
           { key: "Storage", zh: "存储", items: [["target", "目标目录", "folder", "D:/Backups"], ["compress", "压缩备份", "checkbox", true]] },
         ] },
-        { key: "TestRestore", zh: "验证恢复", cmd: "py backup.py verify", pr: 16 },
+        { key: "TestRestore", zh: "验证恢复", cmd: "py backup.py verify", pr: 15 },
         { key: "PruneSnapshots", zh: "轮换快照", cmd: "py backup.py prune", active: false },
       ] },
     ],
@@ -60,9 +60,9 @@ const specs: InstSpec[] = [
     name: "素材整理", tpl: "AssetDesk", bg: false, cron: "", dir: "D:/Scripts/AssetDesk", ready: true,
     menus: [
       { key: "Library", zh: "素材库", tasks: [
-        { key: "ScanLibrary", zh: "扫描素材库", cmd: "py library.py scan", pr: 20 },
-        { key: "GenerateThumbnails", zh: "生成缩略图", cmd: "py library.py thumbnails", pr: 15 },
-        { key: "FindDuplicates", zh: "查找重复项", cmd: "py library.py duplicates", active: false, pr: 5 },
+        { key: "ScanLibrary", zh: "扫描素材库", cmd: "py library.py scan", pr: 11 },
+        { key: "GenerateThumbnails", zh: "生成缩略图", cmd: "py library.py thumbnails", pr: 16 },
+        { key: "FindDuplicates", zh: "查找重复项", cmd: "py library.py duplicates", active: false, pr: 26 },
       ] },
     ],
   },
@@ -70,8 +70,8 @@ const specs: InstSpec[] = [
     name: "数据归档", tpl: "DataArchive", bg: true, cron: "0 5 * * *", dir: "D:/Scripts/DataArchive", ready: true,
     menus: [
       { key: "Archive", zh: "归档", tasks: [
-        { key: "CollectExports", zh: "收集导出文件", cmd: "py archive.py collect", pr: 20 },
-        { key: "RotateArchives", zh: "轮换存档", cmd: "py archive.py rotate", pr: 18 },
+        { key: "CollectExports", zh: "收集导出文件", cmd: "py archive.py collect", pr: 11 },
+        { key: "RotateArchives", zh: "轮换存档", cmd: "py archive.py rotate", pr: 13 },
       ] },
     ],
   },
@@ -79,8 +79,8 @@ const specs: InstSpec[] = [
     name: "通知检查", tpl: "DailyDigest", bg: true, cron: "0 8 * * *", dir: "D:/Scripts/DailyDigest", ready: false,
     menus: [
       { key: "Notifications", zh: "通知", tasks: [
-        { key: "CheckDelivery", zh: "检查通知通道", cmd: "py digest.py check", pr: 25 },
-        { key: "Summarize", zh: "汇总运行结果", cmd: "py digest.py summary", pr: 10 },
+        { key: "CheckDelivery", zh: "检查通知通道", cmd: "py digest.py check", pr: 6 },
+        { key: "Summarize", zh: "汇总运行结果", cmd: "py digest.py summary", pr: 21 },
       ] },
     ],
   },
@@ -131,7 +131,7 @@ function build(spec: InstSpec, lang = "zh-CN"): { inst: Instance; tr: Translatio
       const task: Record<string, Group> = {
         _Base: {
           active: { type: "checkbox", value: t.active ?? true },
-          priority: { type: "priority", value: t.pr ?? 10 },
+          priority: { type: "priority", value: t.pr ?? 21 },
           command: { type: "input", value: t.cmd },
         },
       };
@@ -147,11 +147,11 @@ function build(spec: InstSpec, lang = "zh-CN"): { inst: Instance; tr: Translatio
         tr[m.key].tasks[t.key].groups[g.key] = { name: zh ? g.zh : g.key, ...(zh && g.help ? { help: g.help } : {}), items };
       }
       inst[m.key][t.key] = task;
-      if (t.active ?? true) waiting.push({ k: t.key, p: t.pr ?? 10 });
+      if (t.active ?? true) waiting.push({ k: t.key, p: t.pr ?? 21 });
       else stopped.push(t.key);
     }
   }
-  waiting.sort((a, b) => b.p - a.p);
+  waiting.sort((a, b) => a.p - b.p);
   return { inst, tr, queue: { running: "", waiting: waiting.map((w) => w.k), stopped } };
 }
 
@@ -208,7 +208,7 @@ export function createMockBackend(): Backend {
   const loop = new Set<string>([specs[0].name]);
   const cycle = (n: string) => Object.entries(layout[n] ?? {}).filter(([menu]) => menu !== "Project")
     .flatMap(([, tasks]) => Object.entries(tasks)).filter(([, task]) => task._Base?.active?.value)
-    .sort((a, b) => Number(b[1]._Base?.priority?.value ?? 0) - Number(a[1]._Base?.priority?.value ?? 0)).map(([key]) => key);
+    .sort((a, b) => Number(a[1]._Base?.priority?.value ?? 0) - Number(b[1]._Base?.priority?.value ?? 0)).map(([key]) => key);
 
   const pushQueue = (n: string) => emit({ type: "queue", instance_name: n, queue: clone(queues[n]) });
   const pushState = (n: string, st: string) => { if (n) states[n] = st; emit({ type: "state", instance_name: n, state: st }); };

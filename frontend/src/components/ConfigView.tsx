@@ -54,7 +54,7 @@ function Control({ conf, path, label, onSaved }: { conf: Item; path: Path; label
     }
     case "priority":
       return (
-        <Stepper value={Number(val) || 0} min={0} max={31} disabled={dis} labels={{ group: label, decrease: t("field.decrease"), increase: t("field.increase") }} onChange={(v) => {
+        <Stepper value={Number(val) || 0} min={0} disabled={dis} labels={{ group: label, decrease: t("field.decrease"), increase: t("field.increase") }} onChange={(v) => {
           setVal(v); void commit(v);
         }} />
       );

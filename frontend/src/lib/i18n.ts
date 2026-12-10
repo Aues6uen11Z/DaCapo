@@ -149,7 +149,7 @@ const zh = {
     command: "命令",
     help: {
       active: "决定初始化时该任务是否被加入等待队列",
-      priority: "0–31，越大排序越靠前",
+      priority: "大于等于 0 的整数，越小排序越靠前",
       command: "执行该任务的命令",
     },
   },
@@ -470,7 +470,7 @@ const en: Dict = {
     command: "Command",
     help: {
       active: "Whether the task joins the waiting queue on initialization",
-      priority: "0–31, higher runs first",
+      priority: "Non-negative integer, lower runs first",
       command: "The command that runs this task",
     },
   },

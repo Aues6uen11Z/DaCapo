@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -303,10 +304,10 @@ func (i *InstanceInfo) UpdateTask(taskName, fieldName string, value any) error {
 func (i *InstanceInfo) GetTaskQueue() (waiting []string, stopped []string) {
 	waiting = make([]string, 0, len(i.Tasks))
 	stopped = make([]string, 0, len(i.Tasks))
-	priorityMap := make(map[string]int, len(i.Tasks))
+	priorityMap := make(map[string]uint, len(i.Tasks))
 
 	for _, task := range i.Tasks {
-		priorityMap[task.Name] = int(task.Priority)
+		priorityMap[task.Name] = task.Priority
 		if *task.Active {
 			waiting = append(waiting, task.Name)
 		} else {
@@ -314,7 +315,7 @@ func (i *InstanceInfo) GetTaskQueue() (waiting []string, stopped []string) {
 		}
 	}
 	slices.SortFunc(waiting, func(a, b string) int {
-		return priorityMap[b] - priorityMap[a]
+		return cmp.Compare(priorityMap[a], priorityMap[b])
 	})
 
 	return

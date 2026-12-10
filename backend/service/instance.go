@@ -5,6 +5,7 @@ import (
 	"dacapo/backend/utils"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -242,6 +243,12 @@ func (s *InstanceService) loadTranslation(instanceName, lang string) (any, strin
 
 // UpdateInstance updates instance configuration
 func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, groupName, itemName string, value any) (any, error) {
+	if groupName == "_Base" && itemName == "priority" {
+		priority, ok := value.(float64)
+		if !ok || priority < 0 || math.IsInf(priority, 0) || priority != math.Trunc(priority) {
+			return nil, errors.New("优先级必须是大于等于 0 的整数")
+		}
+	}
 	// Handle symlink creation for folder types
 	if groupName == "_Base" && itemName == "work_dir" {
 		oldPath, _ := value.(string)

@@ -1,8 +1,9 @@
 # 前端概览
 
-> 相关文件：`frontend/src/lib/backend.ts`、`frontend/src/store/app.ts`、`frontend/src/App.tsx`、`frontend/src/components/`、`frontend/src/index.css`、`frontend/src/lib/types.ts`、`frontend/src/lib/i18n.ts`、`frontend/src/lib/shortcut.ts`、`frontend/vite.config.ts`
+> 相关文件：`frontend/src/lib/backend.ts`、`frontend/src/lib/mock.ts`、`frontend/src/store/app.ts`、`frontend/src/App.tsx`、`frontend/src/components/`、`frontend/src/index.css`、`frontend/src/lib/types.ts`、`frontend/src/lib/i18n.ts`、`frontend/src/lib/shortcut.ts`、`frontend/vite.config.ts`
 
 React 19 + TypeScript + Vite + Tailwind CSS 的单页应用，构建产物由 `vite-plugin-singlefile` 打成单个 `index.html`，内嵌进 Wails 桌面窗口。
+`ConfigView` 优先级控件接受大于等于 0 的整数，沿用 `Stepper` 的 JavaScript 安全整数边界；无效输入失焦后恢复原值，提示为「大于等于 0 的整数，越小排序越靠前」。演示后端也按数字升序排队，样例优先级已转换以保留原演示顺序。
 窗口顶部由 `components/TitleBar.tsx` 的 `WindowChrome` 按平台渲染。macOS 保留左上角的原生红黄绿按钮，不再单独绘制标题或背景；内容区顶部留一条透明的拖拽区，实例名显示在侧栏。侧栏通过 `App.TrafficLightRect` 获取按钮下沿，让实例列表从原生按钮下方开始。Windows 使用 20px 高的透明顶部拖拽区，侧栏固定预留同样的高度，实例列表在其下方滚动。不重复显示实例名，右上角的最小化 / 最大化 / 关闭按钮保留 24px 高的点击区域。Linux 保留原有自绘标题栏及右侧窗口按钮。
 
 ## 目录结构

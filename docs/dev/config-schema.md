@@ -1,6 +1,6 @@
 # 配置文件参考
 
-> 相关文件：`backend/model/template_conf.go`、`backend/model/instance_conf.go`、`backend/model/instance_info.go`、`backend/model/template_info.go`
+> 相关文件：`backend/model/template_conf.go`、`backend/model/instance_conf.go`、`backend/model/instance_info.go`、`backend/model/template_info.go`、`backend/model/settings.go`、`backend/model/priority_migrated.go`、`backend/service/instance.go`、`frontend/src/components/ConfigView.tsx`
 >
 > 本文是内部结构参考。第三方作者如何编写模板，见 [`开发者指南.md`](../开发者指南.md)。
 
@@ -39,14 +39,14 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 
 ## 控件类型
 
-`type` 决定前端渲染的控件（`frontend/src/components/ConfigPages.tsx`）：
+`type` 决定前端渲染的控件（`frontend/src/components/ConfigView.tsx`）：
 
 | type | 控件 | 说明 |
 | --- | --- | --- |
 | `input` | 文本框 | 未识别的 type 也回退到此 |
 | `select` | 下拉框 | 需配合 `option` |
 | `checkbox` | 复选框 | 布尔值 |
-| `priority` | 数字框 | 0-31，任务优先级专用 |
+| `priority` | 数字框 | 大于等于 0 的整数，数字越小越先运行；前端与保存接口拒绝负数、小数和非数字，前端沿用数字控件的 JavaScript 安全整数边界 |
 | `folder` | 目录选择框 | 文本框 + 选目录按钮 |
 | `file` | 文件选择框 | 文本框 + 选文件按钮 |
 | `cron` | cron 输入框 | 失焦校验表达式 |
@@ -72,16 +72,17 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 `deps_path`、`python_version`；另有两个只读项 `local_path`、`template_rel_path`。
 
 **任务 `_Base` 分组**（映射到 `TaskInfo`）：`active`、`priority`、`command`。
+优先级保存到数据库，配置布局从数据库读回；旧数据的一次性转换见 [优先级迁移](./backend/scheduler.md#140-优先级迁移)。
 任务命令以 `py ` 开头时，运行时替换为虚拟环境里的 python（见 [instance.md](./backend/instance.md)）。
 
 ## 配置流转
 
 1. 模板解析为 `TemplateConf`（`TemplateConf.Load`，按扩展名选 yaml/json）。
 2. 创建实例：`InstanceConf.Create` 从模板生成 `instances/<name>.json`，item 取模板默认值（跳过 `_Base`/`_help`）。
-3. 用户在前端改值 -> `InstanceConf.SetValue` 写回 json（经符号链接也写到仓库内 `config_path`，供脚本读取）。
+3. 用户在前端改自定义值 -> `InstanceConf.SetValue` 写回 json（仓库内 `config_path` 经符号链接读到该文件，供脚本读取）；`_Base` 内置项经 `InstanceService.UpdateInstance` 写入数据库。
 4. 模板变更（更新流程）：`InstanceConf.Update(tpl)` 合并——**保留已有值**，新字段用模板默认。
 
-> 符号链接：`instances/<name>.json` -> 仓库内 `config_path`，让脚本直接读自己仓库里的配置文件。
+> 符号链接：仓库内 `config_path` -> `instances/<name>.json`，让脚本直接读自己仓库里的配置文件。
 > 更新流程会先 `RemoveLink` 再 `CheckLink` 重建（见 [updater.md](./backend/updater.md)）。
 
 ### 模板/配置损坏时的兜底

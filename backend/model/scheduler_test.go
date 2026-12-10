@@ -72,7 +72,7 @@ func checkQueue(t *testing.T, name string, waiting, stopped []string) {
 func TestSchedulerResetQueues(t *testing.T) {
 	t.Run("rebuilds waiting by priority and keeps disabled tasks stopped", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"low", true, 1}, seedTask{"off", false, 9}, seedTask{"high", true, 5})
+		seedInstance(t, "demo", seedTask{"low", true, 30}, seedTask{"off", false, 22}, seedTask{"high", true, 26})
 		checkQueue(t, "demo", []string{"high", "low"}, []string{"off"})
 
 		// A finished round leaves every task in the stopped queue.
@@ -87,7 +87,7 @@ func TestSchedulerResetQueues(t *testing.T) {
 
 	t.Run("clears a failed status so the instance can run again", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		s.UpdateTaskManagerStatus("demo", StatusFailed)
 		s.GetTaskManager("demo").LastError = "boom"
@@ -102,7 +102,7 @@ func TestSchedulerResetQueues(t *testing.T) {
 
 	t.Run("refuses while the scheduler is running", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"a"}}})
 		s.Start()
@@ -117,8 +117,8 @@ func TestSchedulerResetQueues(t *testing.T) {
 	t.Run("refuses while an instance is running or updating and changes nothing", func(t *testing.T) {
 		for _, status := range []string{StatusRunning, StatusUpdating} {
 			setupSchedulerTest(t)
-			seedInstance(t, "busy", seedTask{"a", true, 1})
-			seedInstance(t, "idle", seedTask{"b", true, 1})
+			seedInstance(t, "busy", seedTask{"a", true, 30})
+			seedInstance(t, "idle", seedTask{"b", true, 30})
 			s := GetScheduler()
 			s.UpdateQueue(map[string]TaskQueue{"busy": {Stopped: []string{"a"}}, "idle": {Stopped: []string{"b"}}})
 			s.UpdateTaskManagerStatus("busy", status)
@@ -135,7 +135,7 @@ func TestSchedulerResetQueues(t *testing.T) {
 
 	t.Run("unknown instance changes nothing", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"a"}}})
 
@@ -147,8 +147,8 @@ func TestSchedulerResetQueues(t *testing.T) {
 
 	t.Run("only resets the named instances", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "one", seedTask{"a", true, 1})
-		seedInstance(t, "two", seedTask{"b", true, 1})
+		seedInstance(t, "one", seedTask{"a", true, 30})
+		seedInstance(t, "two", seedTask{"b", true, 30})
 		s := GetScheduler()
 		s.UpdateQueue(map[string]TaskQueue{"one": {Stopped: []string{"a"}}, "two": {Stopped: []string{"b"}}})
 
@@ -166,7 +166,7 @@ func TestSchedulerResetQueues(t *testing.T) {
 
 	t.Run("repeating the reset does not duplicate tasks", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 2}, seedTask{"b", true, 1}, seedTask{"off", false, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 29}, seedTask{"b", true, 30}, seedTask{"off", false, 30})
 		s := GetScheduler()
 		for i := 0; i < 3; i++ {
 			if err := s.ResetQueues([]string{"demo"}); err != nil {
@@ -180,8 +180,8 @@ func TestSchedulerResetQueues(t *testing.T) {
 func TestSchedulerReservation(t *testing.T) {
 	t.Run("keeps the instances for the scheduled round until it begins", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
-		seedInstance(t, "other", seedTask{"b", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
+		seedInstance(t, "other", seedTask{"b", true, 30})
 		s := GetScheduler()
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"a"}}, "other": {Stopped: []string{"b"}}})
 
@@ -228,7 +228,7 @@ func TestSchedulerReservation(t *testing.T) {
 
 	t.Run("releases a reservation whose round does not begin", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		reservation, err := s.Reserve([]string{"demo"})
 		if err != nil {
@@ -247,7 +247,7 @@ func TestSchedulerReservation(t *testing.T) {
 
 	t.Run("a reservation ends when the scheduler stops", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		reservation, err := s.Reserve([]string{"demo"})
 		if err != nil {
@@ -266,7 +266,7 @@ func TestSchedulerReservation(t *testing.T) {
 
 	t.Run("a manual round of all instances waits for a reserved round", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		reservation, err := s.Reserve([]string{"demo"})
 		if err != nil {
@@ -291,7 +291,7 @@ func TestSchedulerReservation(t *testing.T) {
 func TestSchedulerBeginRound(t *testing.T) {
 	t.Run("the first round runs the queue built at startup", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"low", true, 1}, seedTask{"off", false, 9}, seedTask{"high", true, 5})
+		seedInstance(t, "demo", seedTask{"low", true, 30}, seedTask{"off", false, 22}, seedTask{"high", true, 26})
 		s := GetScheduler()
 
 		if err := s.BeginRound("demo", nil); err != nil {
@@ -302,7 +302,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 
 	t.Run("a round after a finished one prepares the queue by priority", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"low", true, 1}, seedTask{"off", false, 9}, seedTask{"high", true, 5})
+		seedInstance(t, "demo", seedTask{"low", true, 30}, seedTask{"off", false, 22}, seedTask{"high", true, 26})
 		s := GetScheduler()
 		// The finished round left every task in the stopped queue.
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"off", "high", "low"}}})
@@ -316,7 +316,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 
 	t.Run("the queue the user arranged after a round runs as it is", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 2}, seedTask{"b", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 29}, seedTask{"b", true, 30})
 		s := GetScheduler()
 		s.RoundFinished("demo")
 		// The user puts one finished task back and leaves the other stopped.
@@ -330,7 +330,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 
 	t.Run("a queue the user emptied stays empty", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		s.RoundFinished("demo")
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"a"}}})
@@ -343,7 +343,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 
 	t.Run("an interrupted round is continued, not prepared", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"slow", true, 2}, seedTask{"next", true, 1})
+		seedInstance(t, "demo", seedTask{"slow", true, 29}, seedTask{"next", true, 30})
 		s := GetScheduler()
 		// The user stopped the round during its first task.
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Waiting: []string{"next"}, Stopped: []string{"slow"}}})
@@ -358,7 +358,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 		for name, finished := range map[string]bool{"after an interruption": false, "after the user arranged the queue": true} {
 			t.Run(name, func(t *testing.T) {
 				setupSchedulerTest(t)
-				seedInstance(t, "demo", seedTask{"slow", true, 2}, seedTask{"next", true, 1})
+				seedInstance(t, "demo", seedTask{"slow", true, 29}, seedTask{"next", true, 30})
 				s := GetScheduler()
 				if finished {
 					s.RoundFinished("demo")
@@ -379,7 +379,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 
 	t.Run("a round does not start when the queue cannot be loaded", func(t *testing.T) {
 		setupSchedulerTest(t)
-		seedInstance(t, "demo", seedTask{"a", true, 1})
+		seedInstance(t, "demo", seedTask{"a", true, 30})
 		s := GetScheduler()
 		s.RoundFinished("demo")
 		if err := DeleteIstInfoByName("demo"); err != nil {

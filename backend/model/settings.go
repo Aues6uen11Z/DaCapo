@@ -21,6 +21,7 @@ const (
 )
 
 type AppSettings struct {
+	PriorityMigrated       bool   `yaml:"priority_migrated"`
 	Language               string `yaml:"language"`
 	RunOnStartup           bool   `yaml:"run_on_startup"`
 	SchedulerCron          string `yaml:"scheduler_cron"`

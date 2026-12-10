@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/model/db.go`、`backend/model/priority_migrated.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -91,11 +91,21 @@ type Scheduler struct {
 `UpdateQueue`（只被 `PATCH /api/scheduler/queue` 调用，即用户在主页拖动或移动任务）会清掉它，所以用户在某一轮之后
 重新安排的队列，包括主动清空的等待队列，下一次手动启动按安排执行，不会被数据库里的任务覆盖。
 
-重建队列的规则与启动时相同：启用的任务按优先级降序进入等待队列；禁用的任务留在终止队列，不会被重新启用。
+重建队列的规则与启动时相同：启用的任务按优先级升序进入等待队列（0 最先，数值越大越靠后）；禁用的任务留在终止队列，不会被重新启用。
 重建只改队列和错误状态，不清日志、不改任务配置。数据库读取失败时这一轮不开始，实例保持原状。
 
 失败不会挡住之后的定时执行：失败的实例在下一轮定时开始时重建队列并清除 `failed` 状态，再按启用的任务执行一遍；
 失败的状态和错误在那一轮开始之前一直保留。手动重试不重建队列，失败的任务留在终止队列，想让它再跑可以点重置按钮。
+
+### 1.4.0 优先级迁移
+
+`InitDB` 在表结构和实例顺序迁移后调用 `migratePriority`，早于文件监听、HTTP 和调度启动。
+`settings.yml` 的内部布尔字段 `priority_migrated` 缺失或为 `false` 时，把数据库 `TaskInfo.Priority`（含软删除记录）及已有实例配置 `_Base.priority` 的旧值 0 到 31 转为 `31 − 旧值`，保持这些任务的原执行顺序；大于 31 的旧值直接转为 0，排在最前面；没有 `_Base.priority` 的配置保持原样。配置优先级解析失败时迁移报错并停止启动，日志包含任务及失败原因，优先级保持原值；迁移后的新优先级允许大于等于 0 的整数。
+实例配置通常只存自定义项，内置优先级由数据库注入布局；迁移也兼容保存了 `_Base.priority` 的旧配置。脚本的 `config_path` 符号链接指向 `instances/<name>.json`，自动读到迁移后的值。
+成功后写 `priority_migrated: true`，后续启动跳过；全新安装没有旧任务，只写迁移标记。发布版本仍由 CI 决定，开发版本 `0.0.0-dev` 也用同一迁移逻辑。
+
+迁移先把最终值保存在 `instances/.priority-migration`，检查所有目标文件可写并在各自目录暂存完整配置和设置，再原子替换配置、提交数据库事务，最后原子替换设置文件并删除记录。暂存失败时所有优先级保持原值；配置与设置文件不可写时也在修改优先级之前停止。
+中断后重启重放相同最终值，避免二次反转；读取、格式校验或写入失败时停止启动，修复文件或权限后重启继续。
 
 ### 手动重置队列
 
