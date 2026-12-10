@@ -361,6 +361,17 @@ export function createMockBackend(): Backend {
     async deleteTemplate(name) { await sleep(200); templates = templates.filter((t) => t !== name); },
     async updateTaskQueue(qs) { await sleep(40); for (const [n, q] of Object.entries(qs)) queues[n] = clone(q); },
     async getTaskQueue(name) { pushQueue(name); },
+    async resetQueue(name) {
+      await sleep(60);
+      const names = name ? [name] : order;
+      if (schedulerRunning || names.some((n) => states[n] === "running" || states[n] === "updating")) throw new Error("the scheduler or the instance is running or updating");
+      for (const n of names) {
+        const waiting = cycle(n);
+        const all = Object.entries(layout[n] ?? {}).filter(([menu]) => menu !== "Project").flatMap(([, tasks]) => Object.keys(tasks));
+        queues[n] = { running: "", waiting, stopped: all.filter((key) => !waiting.includes(key)) };
+        pushState(n, "pending"); pushQueue(n);
+      }
+    },
     async updateSchedulerState(type, instanceName) {
       await sleep(160);
       if (instanceName) { if (type === "start") startInstance(instanceName); else stopInstance(instanceName); return; }

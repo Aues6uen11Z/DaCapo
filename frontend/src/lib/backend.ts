@@ -21,6 +21,8 @@ export interface Backend {
   deleteTemplate(name: string): Promise<void>;
   updateTaskQueue(queues: Record<string, TaskQueue>): Promise<void>;
   getTaskQueue(name: string): Promise<void>;
+  /** Rebuild the queue from the active flag and priority of the saved tasks; refused while running or updating. */
+  resetQueue(name?: string): Promise<void>;
   updateSchedulerState(type: "start" | "stop", instanceName?: string): Promise<void>;
   updateRepo(name: string): Promise<boolean>;
   fetchSettings(): Promise<RspSettings>;
@@ -112,6 +114,7 @@ function createLiveBackend(): Backend {
     deleteTemplate: async (name) => { await call("DELETE", `/template/${encodeURIComponent(name)}`); },
     updateTaskQueue: async (queues) => { await call("PATCH", "/scheduler/queue", { queues }); },
     getTaskQueue: async (name) => { await call("GET", `/scheduler/queue/${encodeURIComponent(name)}`); },
+    resetQueue: async (name) => { await call("POST", "/scheduler/queue/reset", {}, name ? { instance_name: name } : undefined); },
     updateSchedulerState: async (type, instanceName) => {
       await call("PATCH", "/scheduler/state", { type, instance_name: instanceName });
     },

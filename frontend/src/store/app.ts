@@ -34,6 +34,8 @@ interface AppState {
   queues: Record<string, TaskQueue>;
   states: Record<string, string>;
   logs: Record<string, string[]>;
+  /** Lines dropped from the front of each instance's log by the MAX_LOG_LINES cap; keys rows stably. */
+  logBase: Record<string, number>;
   runningSince: Record<string, number>;
   schedulerRunning: boolean;
   updating: Record<string, boolean>;
@@ -67,6 +69,7 @@ interface AppState {
   reorderInstances: (names: string[]) => Promise<void>;
   updateQueue: (name: string, q: TaskQueue) => Promise<void>;
   toggleScheduler: () => Promise<void>;
+  resetQueue: (name?: string) => Promise<void>;
   toggleInstance: (name: string) => Promise<void>;
   updateRepoFor: (name: string, silent?: boolean) => Promise<void>;
   saveSettings: (patch: Partial<Omit<RspSettings, "language">>) => Promise<void>;
@@ -106,6 +109,7 @@ export const useApp = create<AppState>((set, get) => ({
   queues: {},
   states: {},
   logs: {},
+  logBase: {},
   runningSince: {},
   schedulerRunning: false,
   updating: {},
@@ -147,11 +151,13 @@ export const useApp = create<AppState>((set, get) => ({
       } else if (d.type === "log" && d.instance_name && d.content !== undefined) {
         const cur = s.logs[d.instance_name] ?? [];
         let next = [...cur, d.content];
+        let base = s.logBase[d.instance_name] ?? 0;
         if (next.length > MAX_LOG_LINES) {
+          base += next.length - MAX_LOG_LINES;
           next = next.slice(next.length - MAX_LOG_LINES);
           next[0] = TRUNCATE_NOTICE;
         }
-        set({ logs: { ...s.logs, [d.instance_name]: next } });
+        set({ logs: { ...s.logs, [d.instance_name]: next }, logBase: { ...s.logBase, [d.instance_name]: base } });
       } else if (d.type === "file_change" && d.instance_name) {
         get().loadInstance(d.instance_name).catch(console.error);
       } else if (d.type === "instances_changed") {
@@ -309,9 +315,10 @@ export const useApp = create<AppState>((set, get) => ({
       const { [name]: _state, ...states } = s.states;
       const { [name]: _queue, ...queues } = s.queues;
       const { [name]: _log, ...logs } = s.logs;
+      const { [name]: _base, ...logBase } = s.logBase;
       const { [name]: _tab, ...tabs } = s.tabs;
       const { [name]: _updated, ...updated } = s.updated;
-      set({ layout, ready, order, states, queues, logs, tabs, updated, active: s.active === name ? order[0] ?? "" : s.active });
+      set({ layout, ready, order, states, queues, logs, logBase, tabs, updated, active: s.active === name ? order[0] ?? "" : s.active });
       await get().loadInstance().catch((e) => get().toast("error", get().t("errors.loadInstances"), errMsg(e)));
     } catch (e) {
       get().toast("error", get().t("errors.deleteInstance"), errMsg(e));
@@ -345,6 +352,14 @@ export const useApp = create<AppState>((set, get) => ({
       await get().backend!.updateSchedulerState(get().schedulerRunning ? "stop" : "start");
     } catch (e) {
       get().toast("error", get().t("errors.toggleScheduler"), errMsg(e));
+    }
+  },
+
+  async resetQueue(name) {
+    try {
+      await get().backend!.resetQueue(name);
+    } catch (e) {
+      get().toast("error", get().t("errors.resetQueue"), errMsg(e));
     }
   },
 
@@ -454,7 +469,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setTheme: (theme) => { localStorage.setItem(LS.theme, theme); set({ theme }); },
   setReduceMotion: (v) => { localStorage.setItem(LS.motion, v ? "1" : "0"); set({ reduceMotion: v }); },
-  clearLogs: (name) => set({ logs: { ...get().logs, [name]: [] } }),
+  clearLogs: (name) => set({ logs: { ...get().logs, [name]: [] }, logBase: { ...get().logBase, [name]: 0 } }),
 }));
 
 /* ───── Translation helpers (port of i18n/useTranslation) ───── */

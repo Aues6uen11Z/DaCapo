@@ -6,7 +6,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Ban, GripVertical, Hourglass, Play, RefreshCw, Settings, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Ban, GripVertical, Hourglass, Play, RefreshCw, RotateCcw, Settings, Square } from "lucide-react";
 import { makeTr, menuOfTask, useApp, useT } from "@/store/app";
 import type { TaskQueue } from "@/lib/types";
 import { Card, IconButton, Spinner, Tooltip, spring } from "./ui";
@@ -94,7 +94,6 @@ function TaskRow({
         </button>
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-2 pr-2 text-[13.5px] font-medium text-fg">
-          <span className="dot-live size-1.5 shrink-0 rounded-full" />
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {sub && <span className="tabular shrink-0 font-mono text-[11.5px] font-normal text-fg-3">{sub}</span>}
         </div>
@@ -255,7 +254,10 @@ function QueueColumn({ inst }: { inst: string }) {
   const t = useT();
   const queue = useApp((s) => s.queues[inst]);
   const updateQueue = useApp((s) => s.updateQueue);
+  const resetQueue = useApp((s) => s.resetQueue);
   const label = useTaskLabel(inst);
+  // A reset is refused by the backend while a round may be in progress, so do not offer it then.
+  const busy = useApp((s) => s.schedulerRunning || s.states[inst] === "running" || s.states[inst] === "updating" || Boolean(s.queues[inst]?.running));
   const [items, setItems] = useState<Record<Col, string[]>>({ waiting: [], stopped: [] });
   const [activeId, setActiveId] = useState<string | null>(null);
   const [entering, setEntering] = useState<Record<string, number>>({});
@@ -320,13 +322,16 @@ function QueueColumn({ inst }: { inst: string }) {
   };
 
   return (
-    <div className="flex min-h-0 w-[292px] shrink-0 flex-col gap-3 max-[1060px]:w-[262px] max-[860px]:w-[238px] max-[700px]:w-full">
+    <div className="flex min-h-0 w-[264px] shrink-0 flex-col gap-3 max-[1060px]:w-[238px] max-[860px]:w-[216px] max-[700px]:w-full">
       <RunningCard inst={inst} label={label} />
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => setActiveId(null)}>
         <Card className="lift-hover flex min-h-[112px] flex-[1.15_1_0%] flex-col overflow-hidden max-[700px]:flex-none">
           <CardHead icon={<Hourglass size={17} strokeWidth={1.85} />} title={t("home.waiting")} count={items.waiting.length}>
             <IconButton tip={t("home.allToStopped")} onClick={() => moveAll("stopped")} disabled={!items.waiting.length} className="group text-accent-strong">
               <ArrowDown size={16} strokeWidth={1.9} className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-y-px motion-safe:group-focus-visible:translate-y-px" />
+            </IconButton>
+            <IconButton tip={t("home.resetQueue")} onClick={() => resetQueue(inst)} disabled={busy} className="group text-accent-strong">
+              <RotateCcw size={16} strokeWidth={1.9} className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-rotate-180 motion-safe:group-focus-visible:-rotate-180" />
             </IconButton>
           </CardHead>
           <DropList col="waiting" ids={items.waiting} inst={inst} label={label} entering={entering} />

@@ -3,17 +3,44 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownToLine, Copy, Ellipsis, Eraser, ExternalLink, FileText, ListFilter, Search, X } from "lucide-react";
 import { useApp, useT } from "@/store/app";
 import { logSeverity } from "@/lib/logSeverity";
+import { tokenizeLog } from "@/lib/logHighlight";
 import { Card, IconButton, Popover, Segmented } from "./ui";
 import { cn } from "@/utils/cn";
 
 const EMPTY: string[] = [];
 type Level = "all" | "warn" | "error";
+// Rows mounted at a time. A full 5000-line buffer costs a >100ms mount, so only the newest chunk
+// is rendered and earlier rows load on demand; copy, count and filtering still use every line.
+const ROW_CHUNK = 500;
 
-const Line = memo(function Line({ text, query }: { text: string; query: string }) {
+// `fresh` marks a line that arrived after the panel mounted; only those play the entry animation,
+// so mounting or re-rendering a full buffer never starts thousands of animations at once.
+const ROW_CLASS = "log-row selectable min-h-[23px] whitespace-pre-wrap py-[3px] leading-[17px] [overflow-wrap:anywhere] transition-colors duration-150 hover:bg-accent/[0.05] dark:hover:bg-accent/[0.07]";
+const ROW_CLASS_IN = `${ROW_CLASS} log-row-in`;
+
+// Marks the first query match when it lies inside this segment (`start` is the segment offset).
+function markQuery(text: string, start: number, index: number, query: string) {
+  const local = index - start;
+  if (local < 0 || local + query.length > text.length) return text;
+  return <>{text.slice(0, local)}<mark className="rounded-sm bg-accent-soft text-fg">{text.slice(local, local + query.length)}</mark>{text.slice(local + query.length)}</>;
+}
+
+const Line = memo(function Line({ text, query, fresh, line }: { text: string; query: string; fresh: boolean; line: number }) {
+  const segs = useMemo(() => tokenizeLog(text), [text]);
   const index = query ? text.toLowerCase().indexOf(query) : -1;
+  // Coloured segments; a query match that spans two segments is marked on the plain line instead.
+  let from = 0;
+  let split = false;
+  const body = segs.map((seg) => {
+    const start = from;
+    from += seg.text.length;
+    if (index >= start && index + query.length <= from) split = true;
+    const inner = markQuery(seg.text, start, index, query);
+    return seg.cls ? <span key={start} className={seg.cls}>{inner}</span> : inner;
+  });
   return (
-    <div data-log-row className="log-row selectable min-h-[23px] whitespace-pre-wrap py-[3px] leading-[17px] [overflow-wrap:anywhere] log-row-in transition-colors duration-150 hover:bg-accent/[0.05] dark:hover:bg-accent/[0.07]">
-      {index < 0 ? text : <>{text.slice(0, index)}<mark className="rounded-sm bg-accent-soft text-fg">{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>}
+    <div data-log-row data-line={line} className={fresh ? ROW_CLASS_IN : ROW_CLASS}>
+      {index < 0 || split ? body : <>{text.slice(0, index)}<mark className="rounded-sm bg-accent-soft text-fg">{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>}
     </div>
   );
 });
@@ -22,6 +49,7 @@ export function LogPanel({ inst }: { inst: string }) {
   const t = useT();
   const id = useId();
   const logs = useApp((s) => s.logs[inst]) ?? EMPTY;
+  const base = useApp((s) => s.logBase[inst]) ?? 0;
   const layout = useApp((s) => s.layout[inst]);
   const live = useApp((s) => s.states[inst] === "running");
   const backend = useApp((s) => s.backend);
@@ -33,17 +61,37 @@ export function LogPanel({ inst }: { inst: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pinned, setPinned] = useState(true);
   const [seen, setSeen] = useState(logs.length);
+  const [limit, setLimit] = useState(ROW_CHUNK);
+  // Rows added on top of `limit` to hold the window still while the reader is scrolled up.
+  const [extra, setExtra] = useState(0);
+  const mountedAt = useRef(base + logs.length);
+  // First visible row before older rows load, so the reader stays on the same line.
+  const anchor = useRef<{ key: string; top: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  // First mounted row and the buffer base of the previous render.
+  const firstKey = useRef<number | null>(null);
+  const prevBase = useRef(base);
   const menuRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const term = query.trim().toLowerCase();
 
-  const entries = useMemo(() => logs.map((text, i) => ({ i, text, severity: logSeverity(text) })), [logs]);
+  // Keys use the absolute line number, so dropping old lines at the cap does not remount every row.
+  const entries = useMemo(() => logs.map((text, i) => ({ key: base + i, text, severity: logSeverity(text) })), [logs, base]);
   const hasSeverity = entries.some(({ severity }) => severity !== undefined);
   const activeLevel = hasSeverity ? level : "all";
   const filtered = useMemo(() => entries.filter(({ text, severity }) =>
     (!term || text.toLowerCase().includes(term)) && (activeLevel === "all" || severity === activeLevel),
   ), [entries, activeLevel, term]);
+  // Dropping lines at the cap would slide the mounted window forward and drag the reader along, so
+  // while reading the window grows instead. Decided during render: nothing is committed in between.
+  if (base > prevBase.current) {
+    const at = filtered.findIndex(({ key }) => key === firstKey.current);
+    if (!pinned && at >= 0) setExtra(Math.max(extra, filtered.length - at - limit));
+    prevBase.current = base;
+  }
+  firstKey.current = filtered.length - limit - extra > 0 ? filtered[filtered.length - limit - extra].key : filtered[0]?.key ?? null;
+  const older = filtered.length - limit - extra;
+  const shown = older > 0 ? filtered.slice(older) : filtered;
 
   useEffect(() => {
     if (!hasSeverity) setLevel("all");
@@ -52,11 +100,19 @@ export function LogPanel({ inst }: { inst: string }) {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    const mark = anchor.current;
+    anchor.current = null;
     if (pinned) {
       el.scrollTop = el.scrollHeight;
       setSeen(logs.length);
+      if (extra) setExtra(0);
     } else if (logs.length < seen) setSeen(logs.length);
-  }, [filtered, pinned, logs.length, seen]);
+    // Loading earlier rows adds content above the viewport; keep the reader on the same line.
+    else if (mark) {
+      const row = el.querySelector<HTMLElement>(`[data-line="${mark.key}"]`);
+      if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - mark.top;
+    }
+  }, [shown, pinned, logs.length, seen]);
 
   const onScroll = () => {
     const el = box.current;
@@ -79,7 +135,7 @@ export function LogPanel({ inst }: { inst: string }) {
       toast("success", t("home.copied"));
     } catch { toast("error", t("home.copyFailed")); }
   };
-  const clear = () => { clearLogs(inst); setPinned(true); setSeen(0); };
+  const clear = () => { clearLogs(inst); setPinned(true); setSeen(0); setLimit(ROW_CHUNK); };
   const levelOptions: { value: Level; label: string }[] = [
     { value: "all", label: t("home.all") }, { value: "warn", label: t("home.warn") }, { value: "error", label: t("home.error") },
   ];
@@ -139,7 +195,16 @@ export function LogPanel({ inst }: { inst: string }) {
           className="scroll-quiet focus-ring min-h-0 flex-1 overflow-y-auto py-2 font-mono text-[12px] text-fg-2 max-[950px]:text-[11.5px]"
           aria-label={t("home.logs")}
         >
-          {filtered.map(({ text, i }) => <Line key={i} text={text} query={term} />)}
+          {older > 0 && (
+            <button type="button" onClick={() => {
+              const el = box.current; const first = el?.querySelector<HTMLElement>("[data-log-row]");
+              if (el && first) anchor.current = { key: first.dataset.line!, top: first.getBoundingClientRect().top - el.getBoundingClientRect().top };
+              setLimit(limit + ROW_CHUNK);
+            }} className="log-older focus-ring sticky top-0 w-full border-b border-line/80 bg-[var(--log-bg)] py-1.5 text-[11px] font-medium text-fg-3 transition-colors hover:bg-bg-2 hover:text-fg">
+              {t("home.showOlder", { count: Math.min(older, ROW_CHUNK) })}
+            </button>
+          )}
+          {shown.map(({ key, text }) => <Line key={key} line={key} text={text} query={term} fresh={key >= mountedAt.current} />)}
           {logs.length > 0 && filtered.length === 0 && (
             <div className="flex h-full min-h-20 flex-col items-center justify-center gap-2 px-3 text-center font-sans text-[12.5px] text-fg-3">
               <FileText size={22} strokeWidth={1.35} />
