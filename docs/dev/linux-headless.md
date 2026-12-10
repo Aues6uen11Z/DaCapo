@@ -18,6 +18,8 @@ npm run dev
 
 `settings.yml` 的 `access_token` 非空时，启动 Vite 前在未提交的 `frontend/.env.local` 配置 `VITE_DACAPO_ACCESS_TOKEN`，值与后端一致。该值会进入浏览器，只用于本地受控开发，不要把带令牌的前端构建公开发布。HTTP 使用 `Authorization: Bearer`，WebSocket 使用 `?token=`。开启局域网监听仍需非空令牌，鉴权与 CORS 校验不变。
 
+浏览器可录制、修改、清除并保存调度器启停和停止当前前台任务的快捷键；独立后端没有 Wails，不注册全局快捷键，浏览器内也不触发这两个操作。
+
 两个入口复用 `service.StartScheduler` 注册实例与全局 cron、结束后动作和启动即运行；Wails 仍等待前端三秒，无头入口直接启动。`close_app` 在无头入口请求正常停机，`SIGINT` / `SIGTERM` 停止 cron 与任务、关闭 HTTP、文件监听、日志和数据库。独立入口的系统开机自启仍沿用 Linux 的空实现。
 
 普通浏览器无法选取后端机器的原生路径，目录/文件按钮改用输入后端绝对路径；日志目录按钮提供路径供复制。版本显示 `0.0.0-dev`，外部链接用浏览器打开。窗口关闭、最小化和最大化不调用原生绑定，macOS 红绿灯坐标返回空值；Windows 关闭询问只由 Wails 事件触发。

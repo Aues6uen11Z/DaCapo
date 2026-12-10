@@ -71,6 +71,10 @@ export interface RspSettings {
   language: string;
   runOnStartup: boolean;
   schedulerCron: string;
+  schedulerShortcut: string;
+  stopForegroundShortcut: string;
+  /** Desktop registration errors keyed by shortcut setting; empty in browser mode. */
+  shortcutErrors: Record<string, string>;
   autoActionTrigger: string;
   autoActionCron: string;
   autoActionType: string;

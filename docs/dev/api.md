@@ -102,6 +102,9 @@ curl -X PATCH http://127.0.0.1:48596/api/settings \
 `closeAction`（`ask` / `background` / `quit`）决定 Windows 上关闭窗口的行为，其他值会被拒绝；
 它只影响桌面窗口，通过 API 修改后下一次关闭窗口即生效。
 
+`schedulerShortcut` 默认 `F8`，`stopForegroundShortcut` 默认 `F9`；持久化到 `scheduler_shortcut` / `stop_foreground_shortcut`，空字符串禁用。桌面端保存后立即更新 Wails 全局注册，浏览器端只保存。`shortcutErrors` 为只读的注册错误映射，键名对应两个快捷键字段；注册失败仍保留设置并在界面提示。
+它通过窗口内现有按钮启停调度器，输入控件和弹窗内暂停。
+
 ### 更新仓库 / 应用更新
 
 ```bash

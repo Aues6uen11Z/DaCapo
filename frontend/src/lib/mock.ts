@@ -188,7 +188,7 @@ export function createMockBackend(): Backend {
   const timers: Record<string, ReturnType<typeof setTimeout>[]> = {};
   let schedulerRunning = false;
   let settings: RspSettings = {
-    language: localStorage.getItem(DEMO_LANG) === "en-US" ? "en-US" : "zh-CN", runOnStartup: false, schedulerCron: "0 4 * * *", autoActionTrigger: "scheduler_end",
+    language: localStorage.getItem(DEMO_LANG) === "en-US" ? "en-US" : "zh-CN", runOnStartup: false, schedulerCron: "0 4 * * *", schedulerShortcut: "F8", stopForegroundShortcut: "F9", shortcutErrors: {}, autoActionTrigger: "scheduler_end",
     autoActionCron: "", autoActionType: "none", maxBgConcurrent: 2, serverChanSendKey: "",
     listenRemote: false, accessToken: "", autoStart: false, closeAction: "ask",
   };

@@ -115,7 +115,7 @@ export const useApp = create<AppState>((set, get) => ({
   updating: {},
   updated: {},
   settings: {
-    runOnStartup: false, schedulerCron: "", autoActionTrigger: "scheduler_end", autoActionCron: "",
+    runOnStartup: false, schedulerCron: "", schedulerShortcut: "F8", stopForegroundShortcut: "F9", shortcutErrors: {}, autoActionTrigger: "scheduler_end", autoActionCron: "",
     autoActionType: "none", maxBgConcurrent: 0, serverChanSendKey: "",
     listenRemote: false, accessToken: "", autoStart: false, closeAction: "ask",
   },
@@ -215,6 +215,9 @@ export const useApp = create<AppState>((set, get) => ({
         settings: {
           runOnStartup: s.runOnStartup ?? false,
           schedulerCron: s.schedulerCron || "",
+          schedulerShortcut: s.schedulerShortcut,
+          stopForegroundShortcut: s.stopForegroundShortcut,
+          shortcutErrors: s.shortcutErrors,
           autoActionTrigger: valid(s.autoActionTrigger, ["scheduler_end", "scheduled"], "scheduler_end"),
           autoActionCron: s.autoActionCron || "",
           autoActionType: valid(s.autoActionType, ["none", "close_app", "hibernate", "shutdown"], "none"),
@@ -395,10 +398,15 @@ export const useApp = create<AppState>((set, get) => ({
   async saveSettings(patch) {
     const settings = { ...get().settings, ...patch };
     set({ settings });
-    const payload = { language: get().lang, ...settings };
+    const { shortcutErrors: _, ...savedSettings } = settings;
+    const payload = { language: get().lang, ...savedSettings };
     settingsSave = settingsSave.then(async () => {
       try {
         await get().backend!.updateSettings(payload);
+        if ("schedulerShortcut" in patch || "stopForegroundShortcut" in patch) {
+          const { shortcutErrors } = await get().backend!.fetchSettings();
+          set({ settings: { ...get().settings, shortcutErrors } });
+        }
       } catch (e) {
         get().toast("error", get().t("errors.saveSettings"), errMsg(e));
       }

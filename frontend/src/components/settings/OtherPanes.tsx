@@ -7,6 +7,8 @@ import {
 import { useApp, useT, type Theme } from "@/store/app";
 import { describeCron, validateCron } from "@/lib/cron";
 import { platform } from "@/lib/platform";
+import { inWails } from "@/lib/backend";
+import { setShortcutRecording, shortcutFromEvent } from "@/lib/shortcut";
 import { Button, IconButton, Segmented, Select, Spinner, Stepper, Switch, TextField } from "../ui";
 import { Logo, StarGlint } from "../brand";
 import { ChoiceCard, Group, PaneTitle, SRow } from "./parts";
@@ -32,6 +34,25 @@ export function SchedulerPane() {
   const t = useT();
   const s = useApp((x) => x.settings);
   const save = useApp((x) => x.saveSettings);
+  const recording = (active: boolean) => {
+    void setShortcutRecording(active).then((shortcutErrors) => {
+      useApp.setState((state) => ({ settings: { ...state.settings, shortcutErrors } }));
+    }).catch((error: Error) => useApp.getState().toast("error", t("errors.saveSettings"), error.message));
+  };
+  useEffect(() => {
+    void useApp.getState().backend!.fetchSettings().then(({ shortcutErrors }) => {
+      useApp.setState((state) => ({ settings: { ...state.settings, shortcutErrors } }));
+    }).catch((error: Error) => useApp.getState().toast("error", t("errors.loadSettings"), error.message));
+    const blur = () => recording(false);
+    const focus = () => recording(Boolean(document.querySelector("[data-shortcut-recorder]:focus")));
+    window.addEventListener("blur", blur);
+    window.addEventListener("focus", focus);
+    return () => {
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("focus", focus);
+      recording(false);
+    };
+  }, []);
   const actions = [
     { value: "none", label: t("settings.noAction") },
     { value: "close_app", label: t("settings.closeApp") },
@@ -41,6 +62,28 @@ export function SchedulerPane() {
   return (
     <div>
       <PaneTitle title={t("settings.scheduler")} desc={t("settings.schedulerDesc")} />
+      <Group footer={<span>{t(inWails() ? "settings.globalShortcutHint" : "settings.browserShortcutHint")}</span>}>
+        {(["schedulerShortcut", "stopForegroundShortcut"] as const).map((field) => (
+          <SRow key={field} label={t(`settings.${field}`)} desc={t(`settings.${field}Desc`)} stack>
+            <div>
+              <input data-shortcut-recorder aria-label={t(`settings.${field}`)} readOnly value={s[field]} placeholder={t("settings.shortcutDisabled")}
+                aria-invalid={Boolean(s.shortcutErrors[field])}
+                className="field h-8 w-[240px] max-w-full rounded-[8px] border border-line-strong bg-surface-solid px-2.5 font-mono text-[12px] shadow-[0_1px_2px_rgba(24,24,27,.03)_inset] outline-none"
+                onFocus={() => recording(true)} onBlur={() => recording(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.key === "Escape") { e.currentTarget.blur(); return; }
+                  if (e.repeat || e.nativeEvent.isComposing) return;
+                  const shortcut = e.key === "Backspace" || e.key === "Delete" ? "" : shortcutFromEvent(e.nativeEvent);
+                  if (shortcut || e.key === "Backspace" || e.key === "Delete") void save({ [field]: shortcut });
+                }} />
+              {s.shortcutErrors[field] && <div role="alert" className="pt-1 text-[11px] text-err">{t("settings.shortcutFailed")} {s.shortcutErrors[field]}</div>}
+            </div>
+          </SRow>
+        ))}
+      </Group>
       <Group title={t("settings.startup")}>
         <SRow label={t("settings.runOnStartup")} desc={t("settings.runOnStartupDesc")}>
           <Switch label={t("settings.runOnStartup")} checked={s.runOnStartup} onChange={(v) => save({ runOnStartup: v })} />

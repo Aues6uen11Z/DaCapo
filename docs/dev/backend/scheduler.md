@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -57,6 +57,19 @@ type Scheduler struct {
 
 > 手动启动（`UpdateSchedulerState("start", "")`）会显式置 `AutoClose=false`，
 > 所以手动跑完不会触发关机/休眠。只有「启动即运行 / 调度器 cron」自动触发才允许结束后动作。
+
+## 全局快捷键
+
+设置页「调度器」提供两个全局快捷键：启停调度器默认 `F8`，停止当前前台实例默认 `F9`。已有配置保留，空字符串禁用。
+`AppSettings.SchedulerShortcut` / `StopForegroundShortcut` 保存为 `settings.yml` 的 `scheduler_shortcut` / `stop_foreground_shortcut`，旧文件缺字段时补写默认值；HTTP 读写字段为 `schedulerShortcut` / `stopForegroundShortcut`。
+
+`App.DomReady` 在 Wails 运行后调用 `service.ReloadGlobalShortcuts`，通过 `application.Get().GlobalShortcut.Register` 注册；回调直接执行后端 `SchedulerService.Toggle` / `StopForeground`，窗口无焦点、隐藏或被全屏任务遮挡时仍可触发。`Toggle` 串行切换并沿用手动启动的 `AutoClose=false` 行为。设置保存后立即注销变化的旧绑定并注册新绑定；清除只注销。操作系统拒绝或两个配置冲突时，设置仍保存，`GET /api/settings` 的只读 `shortcutErrors` 返回对应字段的错误，设置页面标明未生效。
+
+录制输入框获得焦点时，经 Wails `App.SetShortcutRecording(true)` 临时释放两个绑定，保证已注册的按键也能录制；输入框或窗口失焦、Esc 或离开页面时恢复，恢复失败也显示错误。全局快捷键占用其他软件的同一按键。Linux Wayland 通过系统 Portal 对话框确认，最终按键以系统选择为准。
+
+`StopForeground` 查询 `Background=false` 且当前运行的第一个实例，复用 `stopOne` → `Scheduler.CancelTask` → `TaskManager.Cancel`，终止该实例当前命令，把当前任务移入终止队列，保留该实例未执行的任务；该实例本轮退出，`runForegroundTasks` 继续后续实例，后台任务和调度器保持运行。没有运行中的前台实例时不做操作；单独手动启动的前台实例也可停止。进程终止沿用现有 `Process.Kill`，`TaskManager.Cmd` 的既有取消/写入数据竞争保持未修复。
+
+独立后端加浏览器没有 Wails，全局快捷键只保存，不注册也不在窗口内触发；界面显示需使用桌面应用。
 
 ## 队列与新一轮
 

@@ -116,6 +116,7 @@ func (a *App) OnSecondInstanceLaunch(secondInstanceData application.SecondInstan
 
 // DomReady is called after the frontend runtime has loaded.
 func (a *App) DomReady() {
+	service.ReloadGlobalShortcuts()
 	settings, err := model.LoadSettings()
 	if err != nil {
 		utils.Logger.Error("Failed to load settings:", err)
@@ -131,6 +132,12 @@ func (a *App) DomReady() {
 
 	time.Sleep(3 * time.Second)
 	a.cron = service.StartScheduler(settings, utils.CloseApp)
+}
+
+// SetShortcutRecording pauses global bindings while the settings field has focus.
+func (a *App) SetShortcutRecording(recording bool) map[string]string {
+	service.SetShortcutRecording(recording)
+	return service.GlobalShortcutErrors()
 }
 
 // SelectDir opens a directory selection dialog and returns the selected path.

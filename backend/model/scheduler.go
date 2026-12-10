@@ -474,6 +474,14 @@ func (s *Scheduler) UpdateTaskManagerStatus(istName, status string) {
 	}
 }
 
+// TaskRunning reads instance execution status under the scheduler lock.
+func (s *Scheduler) TaskRunning(istName string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tm := s.TaskManagers[istName]
+	return tm != nil && tm.Status == StatusRunning
+}
+
 // CancelTask cancels task execution for an instance
 func (s *Scheduler) CancelTask(istName string) {
 	s.mu.Lock()

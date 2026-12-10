@@ -465,6 +465,12 @@ components:
           type: boolean
         schedulerCron:
           type: string
+        schedulerShortcut:
+          type: string
+          description: Global scheduler toggle accelerator, e.g. F8; empty disables it. Applied immediately in the desktop app.
+        stopForegroundShortcut:
+          type: string
+          description: Global shortcut to stop the current foreground instance, e.g. F9; empty disables it
         autoActionTrigger:
           type: string
         autoActionCron:
@@ -545,6 +551,18 @@ components:
           type: boolean
         schedulerCron:
           type: string
+        schedulerShortcut:
+          type: string
+          description: Global scheduler toggle accelerator; defaults to F8, empty disables it
+        stopForegroundShortcut:
+          type: string
+          description: Global stop-current-foreground-instance accelerator; defaults to F9, empty disables it
+        shortcutErrors:
+          type: object
+          readOnly: true
+          additionalProperties:
+            type: string
+          description: Desktop registration errors keyed by schedulerShortcut or stopForegroundShortcut; empty in browser mode
         autoActionTrigger:
           type: string
         autoActionCron:

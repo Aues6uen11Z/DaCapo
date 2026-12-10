@@ -35,6 +35,40 @@ type SchedulerService struct {
 	notifService         *NotificationService
 	runningChangeMu      sync.RWMutex
 	runningChangeHandler func(bool)
+	shortcutActionMu     sync.Mutex
+}
+
+// Toggle uses the same manual-run behaviour as the scheduler controls.
+func (s *SchedulerService) Toggle() {
+	s.shortcutActionMu.Lock()
+	defer s.shortcutActionMu.Unlock()
+	scheduler := model.GetScheduler()
+	scheduler.AutoClose = false
+	if scheduler.Running() {
+		s.StopAll()
+	} else {
+		s.StartAll()
+	}
+}
+
+// StopForeground stops one running foreground instance; the round continues.
+func (s *SchedulerService) StopForeground() error {
+	s.shortcutActionMu.Lock()
+	defer s.shortcutActionMu.Unlock()
+	var instances []model.InstanceInfo
+	if err := model.GetAllInstances(&instances); err != nil {
+		return err
+	}
+	for _, instance := range instances {
+		if instance.Background {
+			continue
+		}
+		if model.GetScheduler().TaskRunning(instance.Name) {
+			s.stopOne(instance.Name, nil)
+			return nil
+		}
+	}
+	return nil
 }
 
 // SetRunningChangeHandler registers a callback for global scheduler state changes.

@@ -21,18 +21,20 @@ const (
 )
 
 type AppSettings struct {
-	Language          string `yaml:"language"`
-	RunOnStartup      bool   `yaml:"run_on_startup"`
-	SchedulerCron     string `yaml:"scheduler_cron"`
-	AutoActionTrigger string `yaml:"auto_action_trigger"`
-	AutoActionCron    string `yaml:"auto_action_cron"`
-	AutoActionType    string `yaml:"auto_action_type"`
-	MaxBgConcurrent   int    `yaml:"max_bg_concurrent"`
-	ServerChanSendKey string `yaml:"serverchan_sendkey"`
-	ListenRemote      bool   `yaml:"listen_remote"`
-	AccessToken       string `yaml:"access_token"`
-	AutoStart         bool   `yaml:"auto_start"`
-	CloseAction       string `yaml:"close_action"`
+	Language               string `yaml:"language"`
+	RunOnStartup           bool   `yaml:"run_on_startup"`
+	SchedulerCron          string `yaml:"scheduler_cron"`
+	SchedulerShortcut      string `yaml:"scheduler_shortcut"`
+	StopForegroundShortcut string `yaml:"stop_foreground_shortcut"`
+	AutoActionTrigger      string `yaml:"auto_action_trigger"`
+	AutoActionCron         string `yaml:"auto_action_cron"`
+	AutoActionType         string `yaml:"auto_action_type"`
+	MaxBgConcurrent        int    `yaml:"max_bg_concurrent"`
+	ServerChanSendKey      string `yaml:"serverchan_sendkey"`
+	ListenRemote           bool   `yaml:"listen_remote"`
+	AccessToken            string `yaml:"access_token"`
+	AutoStart              bool   `yaml:"auto_start"`
+	CloseAction            string `yaml:"close_action"`
 }
 
 // ValidCloseAction reports whether action is a known close preference.
@@ -56,18 +58,20 @@ func LoadSettings() (*AppSettings, error) {
 func loadSettingsFromFile(path string) (*AppSettings, error) {
 	settings := &AppSettings{
 		// Set default values
-		Language:          "", // Empty initially for auto-detection
-		RunOnStartup:      false,
-		SchedulerCron:     "",
-		AutoActionTrigger: "scheduler_end",
-		AutoActionCron:    "",
-		AutoActionType:    "none",
-		MaxBgConcurrent:   0,  // Default to 0 (no limit)
-		ServerChanSendKey: "", // Default to empty (disabled)
-		ListenRemote:      false,
-		AccessToken:       "",
-		AutoStart:         false,
-		CloseAction:       CloseActionAsk,
+		Language:               "", // Empty initially for auto-detection
+		RunOnStartup:           false,
+		SchedulerCron:          "",
+		SchedulerShortcut:      "F8",
+		StopForegroundShortcut: "F9",
+		AutoActionTrigger:      "scheduler_end",
+		AutoActionCron:         "",
+		AutoActionType:         "none",
+		MaxBgConcurrent:        0,  // Default to 0 (no limit)
+		ServerChanSendKey:      "", // Default to empty (disabled)
+		ListenRemote:           false,
+		AccessToken:            "",
+		AutoStart:              false,
+		CloseAction:            CloseActionAsk,
 	} // Create settings directory if it doesn't exist
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return settings, err
@@ -116,6 +120,12 @@ func fillMissingSettings(path string, data []byte, settings *AppSettings) error 
 		return err
 	}
 	changed := false
+	if _, ok := raw["scheduler_shortcut"]; !ok {
+		changed = true
+	}
+	if _, ok := raw["stop_foreground_shortcut"]; !ok {
+		changed = true
+	}
 	if _, ok := raw["listen_remote"]; !ok {
 		settings.ListenRemote = false
 		changed = true
@@ -196,6 +206,12 @@ func UpdateSettings(updates *ReqUpdateSettings) error {
 	}
 	if updates.SchedulerCron != nil {
 		settings.SchedulerCron = *updates.SchedulerCron
+	}
+	if updates.SchedulerShortcut != nil {
+		settings.SchedulerShortcut = *updates.SchedulerShortcut
+	}
+	if updates.StopForegroundShortcut != nil {
+		settings.StopForegroundShortcut = *updates.StopForegroundShortcut
 	}
 	if updates.AutoActionTrigger != nil {
 		settings.AutoActionTrigger = *updates.AutoActionTrigger

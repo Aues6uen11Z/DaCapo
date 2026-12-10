@@ -21,18 +21,21 @@ func GetSettings(c *gin.Context) {
 	}
 
 	response := model.RspSettings{
-		Language:          settings.Language,
-		RunOnStartup:      settings.RunOnStartup,
-		SchedulerCron:     settings.SchedulerCron,
-		AutoActionTrigger: settings.AutoActionTrigger,
-		AutoActionCron:    settings.AutoActionCron,
-		AutoActionType:    settings.AutoActionType,
-		MaxBgConcurrent:   settings.MaxBgConcurrent,
-		ServerChanSendKey: settings.ServerChanSendKey,
-		ListenRemote:      settings.ListenRemote,
-		AccessToken:       settings.AccessToken,
-		AutoStart:         settings.AutoStart,
-		CloseAction:       settings.CloseAction,
+		Language:               settings.Language,
+		RunOnStartup:           settings.RunOnStartup,
+		SchedulerCron:          settings.SchedulerCron,
+		SchedulerShortcut:      settings.SchedulerShortcut,
+		StopForegroundShortcut: settings.StopForegroundShortcut,
+		ShortcutErrors:         service.GlobalShortcutErrors(),
+		AutoActionTrigger:      settings.AutoActionTrigger,
+		AutoActionCron:         settings.AutoActionCron,
+		AutoActionType:         settings.AutoActionType,
+		MaxBgConcurrent:        settings.MaxBgConcurrent,
+		ServerChanSendKey:      settings.ServerChanSendKey,
+		ListenRemote:           settings.ListenRemote,
+		AccessToken:            settings.AccessToken,
+		AutoStart:              settings.AutoStart,
+		CloseAction:            settings.CloseAction,
 	}
 
 	c.JSON(http.StatusOK, response)
@@ -53,6 +56,10 @@ func UpdateSettings(c *gin.Context) {
 		})
 		utils.Logger.Error("Failed to save settings:", err)
 		return
+	}
+
+	if req.SchedulerShortcut != nil || req.StopForegroundShortcut != nil {
+		service.ReloadGlobalShortcuts()
 	}
 
 	// Reload notification service if SendKey was updated

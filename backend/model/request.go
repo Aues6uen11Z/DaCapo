@@ -54,16 +54,18 @@ type ReqUpdateOrder struct {
 
 // Settings related requests
 type ReqUpdateSettings struct {
-	Language          string  `json:"language"`
-	RunOnStartup      *bool   `json:"runOnStartup"`
-	SchedulerCron     *string `json:"schedulerCron"`
-	AutoActionTrigger *string `json:"autoActionTrigger"`
-	AutoActionCron    *string `json:"autoActionCron"`
-	AutoActionType    *string `json:"autoActionType"`
-	MaxBgConcurrent   *int    `json:"maxBgConcurrent"`
-	ServerChanSendKey *string `json:"serverChanSendKey"`
-	ListenRemote      *bool   `json:"listenRemote"`
-	AccessToken       *string `json:"accessToken"`
-	AutoStart         *bool   `json:"autoStart"`
-	CloseAction       *string `json:"closeAction"`
+	Language               string  `json:"language"`
+	RunOnStartup           *bool   `json:"runOnStartup"`
+	SchedulerCron          *string `json:"schedulerCron"`
+	SchedulerShortcut      *string `json:"schedulerShortcut"`
+	StopForegroundShortcut *string `json:"stopForegroundShortcut"`
+	AutoActionTrigger      *string `json:"autoActionTrigger"`
+	AutoActionCron         *string `json:"autoActionCron"`
+	AutoActionType         *string `json:"autoActionType"`
+	MaxBgConcurrent        *int    `json:"maxBgConcurrent"`
+	ServerChanSendKey      *string `json:"serverChanSendKey"`
+	ListenRemote           *bool   `json:"listenRemote"`
+	AccessToken            *string `json:"accessToken"`
+	AutoStart              *bool   `json:"autoStart"`
+	CloseAction            *string `json:"closeAction"`
 }
