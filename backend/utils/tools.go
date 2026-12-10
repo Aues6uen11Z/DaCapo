@@ -3,9 +3,11 @@ package utils
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -262,16 +264,134 @@ func runGitCommand(args []string, workDir string) error {
 		return err
 	}
 
-	cmd := exec.Command(gitPath, args...)
-	cmd.Dir = workDir
-	platform.ConfigureGitCommand(cmd)
+	repoURL := ""
+	switch args[0] {
+	case "clone":
+		repoURL = args[len(args)-2]
+	case "pull", "fetch":
+		cmd := exec.Command(gitPath, "config", "--get", "remote.origin.url")
+		cmd.Dir = workDir
+		platform.ConfigureGitCommand(cmd)
+		output, _ := cmd.Output()
+		repoURL = strings.TrimSpace(string(output))
+	}
+	u, parseErr := url.Parse(repoURL)
+	useMirrors := parseErr == nil && u.User == nil && u.Host == "github.com" &&
+		(u.Scheme == "https" || u.Scheme == "http") && u.RawQuery == "" && u.Fragment == ""
+	config := []string{}
+	mirrors := []string{"https://gh-proxy.com", "https://ghproxy.net", "https://gh-proxy.org"}
+	results := make(chan string, len(mirrors))
+	if useMirrors {
+		config = []string{"-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15"}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		// Keep all probe results for retries while the direct operation runs.
+		for _, mirror := range mirrors {
+			go func(dir string) {
+				if probeGitRemote(ctx, gitPath, repoURL, mirror, dir) == nil {
+					results <- mirror
+				} else {
+					results <- ""
+				}
+			}(workDir)
+		}
+	}
+	mirror := ""
+	run := func() error {
+		cmd := exec.Command(gitPath, append(config, args...)...)
+		cmd.Dir = workDir
+		platform.ConfigureGitCommand(cmd)
+		if mirror != "" {
+			cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=")
+		}
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			message := strings.TrimSpace(string(output))
+			if mirror != "" {
+				message = strings.ReplaceAll(message, mirror+"/", "")
+			}
+			return fmt.Errorf("%s: %w", message, err)
+		}
+		return nil
+	}
+	err = run()
+	if err == nil || !useMirrors || !isGitNetworkError(err) {
+		return err
+	}
+	directErr := err
+	for range mirrors {
+		mirror = <-results
+		if mirror == "" {
+			continue
+		}
+		// A failed submodule clone leaves the completed parent repository in place.
+		if args[0] == "clone" {
+			repoPath := args[len(args)-1]
+			if _, statErr := os.Stat(filepath.Join(repoPath, ".git")); statErr == nil {
+				workDir = repoPath
+				args = []string{"submodule", "update", "--init", "--recursive"}
+			}
+		}
+		config = gitMirrorArgs(mirror)
+		err = run()
+		if err == nil {
+			return nil
+		}
+		if !isGitNetworkError(err) {
+			return err
+		}
+	}
+	return directErr
+}
 
+func gitMirrorArgs(mirror string) []string {
+	return []string{
+		"-c", "url." + mirror + "/https://github.com/.insteadOf=https://github.com/",
+		"-c", "url." + mirror + "/https://github.com/.insteadOf=http://github.com/",
+		// Never forward configured authentication to a third-party mirror.
+		"-c", "credential." + mirror + ".helper=",
+		"-c", "credential." + mirror + ".username=",
+		"-c", "http.extraHeader=",
+		"-c", "http." + mirror + ".extraHeader=",
+		"-c", "core.askPass=",
+		"-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15",
+	}
+}
+
+func probeGitRemote(ctx context.Context, gitPath, repoURL, mirror, workDir string) error {
+	config := gitMirrorArgs(mirror)
+	cmd := exec.CommandContext(ctx, gitPath, append(config, "ls-remote", repoURL, "HEAD")...)
+	cmd.Dir = workDir
+	cmd.WaitDelay = time.Second
+	platform.ConfigureGitCommand(cmd)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=")
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", strings.TrimSpace(string(output)), err)
 	}
-
 	return nil
+}
+
+func isGitNetworkError(err error) bool {
+	message := strings.ToLower(err.Error())
+	for _, failure := range []string{
+		"context deadline exceeded", "could not resolve host", "could not resolve proxy", "failed to connect", "couldn't connect",
+		"connection timed out", "connection refused", "connection reset", "network is unreachable", "proxy connect aborted",
+		"empty reply", "operation timed out", "operation too slow", "ssl connect error", "ssl_error_syscall",
+		"transfer closed", "recv failure", "send failure", "http/2 stream",
+		"unexpected disconnect", "early eof",
+		"tls connection was non-properly terminated", "http 500", "http 502", "http 503", "http 504",
+		"requested url returned error: 500", "requested url returned error: 502",
+		"requested url returned error: 503", "requested url returned error: 504",
+	} {
+		if strings.Contains(message, failure) {
+			return true
+		}
+	}
+	return false
 }
 
 // GitClone clones a git repository
