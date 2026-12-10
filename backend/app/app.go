@@ -130,41 +130,16 @@ func (a *App) DomReady() {
 		return
 	}
 
+	schedulerService := service.GetServiceManager().SchedulerService()
 	c := cron.New()
-	for _, instance := range instances {
-		if instance.Ready && instance.CronExpr != "" {
-			entryID, err := c.AddFunc(instance.CronExpr, func() {
-				service.GetServiceManager().SchedulerService().StartOne(instance.Name)
-			})
-			if err != nil {
-				utils.Logger.Errorf("[%s]: Failed to add cron job: %v", instance.Name, err)
-			} else {
-				entry := c.Entry(entryID)
-				nextRun := entry.Schedule.Next(time.Now()).Format("2006-01-02 15:04:05")
-				utils.Logger.Infof("[%s]: Cron job added: %s, next run at %s", instance.Name, instance.CronExpr, nextRun)
-			}
-		}
-	}
+	schedulerService.AddSchedulerCrons(c, instances, settings.SchedulerCron)
 
 	time.Sleep(3 * time.Second)
 	scheduler := model.GetScheduler()
 	if settings.RunOnStartup {
 		utils.Logger.Info("Run on startup is enabled, starting scheduler")
 		scheduler.AutoClose = true
-		go service.GetServiceManager().SchedulerService().StartAll()
-	} else if settings.SchedulerCron != "" {
-		scheduler.CronExpr = settings.SchedulerCron
-		entryID, err := c.AddFunc(scheduler.CronExpr, func() {
-			scheduler.AutoClose = true
-			service.GetServiceManager().SchedulerService().StartAll()
-		})
-		if err != nil {
-			utils.Logger.Errorf("Scheduler failed to add cron job: %v", err)
-		} else {
-			entry := c.Entry(entryID)
-			nextRun := entry.Schedule.Next(time.Now()).Format("2006-01-02 15:04:05")
-			utils.Logger.Infof("Scheduler cron job added: %s, next run at %s", scheduler.CronExpr, nextRun)
-		}
+		go schedulerService.StartAll()
 	}
 
 	var closeFunc func()

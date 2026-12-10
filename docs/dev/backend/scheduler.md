@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/model/settings.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/app/app.go`（`DomReady`）、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -24,34 +24,113 @@ type Scheduler struct {
 
 ## cron 注册（app.DomReady）
 
-启动时在 `app.DomReady` 里创建**一个** `cron.New()`，注册三类任务后 `c.Start()`：
+启动时在 `app.DomReady` 里创建**一个** `cron.New()`（本机时区，五段表达式），注册以下任务后 `c.Start()`：
 
-1. **实例级 cron**：每个 `Ready` 且 `CronExpr != ""` 的实例注册一个 job，到点直接
-   `SchedulerService().StartOne(name)`。注意：走的是单实例启动，**不**置 `AutoClose`，
-   因此不会触发结束后动作。
-2. **启动即运行 / 调度器 cron**（二选一）：
+1. **实例级运行 cron**：每个 `Ready` 且 `CronExpr != ""` 的实例注册一个 job，到点经
+   `ScheduledRun.Start([]string{name}, ...)` 预约该实例后 `StartOneReserved`，开始新一轮（队列在开始时准备，见
+   [队列与新一轮](#队列与新一轮)）。注意：走的是单实例启动，**不**置 `AutoClose`，因此不会触发结束后动作。
+2. **启动即运行 / 调度器运行 cron**（二选一）：
    - `settings.RunOnStartup == true`：置 `AutoClose=true`，`go StartAll()`。
-   - 否则 `settings.SchedulerCron != ""`：注册 cron job，到点置 `AutoClose=true` 再 `StartAll()`。
+   - 否则 `settings.SchedulerCron != ""`：注册 cron job，到点经 `ScheduledRun.Start(readyInstanceNames(), ...)`
+     预约当前就绪实例后，在启动回调里置 `AutoClose=true` 并 `StartAllReserved`。
+     就绪实例列表在 cron 触发时读取；读取失败则本次跳过。
 3. **结束后动作**（见下）。
 
+前两类由 `SchedulerService.AddSchedulerCrons(c, instances, settings.SchedulerCron)`（`backend/service/scheduler.go`）注册，
+不依赖 Wails，测试里用同一个 `cron.New()` 驱动它。
 注册前有 `time.Sleep(3 * time.Second)`，给前端就绪留时间。
 
 ## 全部启动：StartAll
 
 `StartAll()`（`scheduler.go`）是调度级执行入口：
 
-1. `scheduler.Start()`（`IsRunning=true`），广播全局 `running`。
-2. 取所有 `Ready` 实例，跳过 `failed`/缺失的，按 `Background` 字段分前台/后台两组。
+1. `scheduler.StartRound(reservation)`（`IsRunning=true`），广播全局 `running`。手动入口 `StartAll()` 不带预约，
+   有定时轮次已预约且尚未启动时整轮被拒绝，不会抢走这些实例。
+2. 取所有 `Ready` 实例，按 `Background` 字段分前台/后台两组。`failed` 的实例手动轮次跳过，定时轮次会再试（见下）。
 3. **后台组**（`Background=true`）：`runBackgroundTasks` 为每个实例起 goroutine 并发执行，
    信号量限流 `settings.max_bg_concurrent`（0=不限）。每个经 `runWithCheck` 循环等待
-   `updating` 解除、校验非 `failed` 后调用 `startOne`（单实例执行机制见 [instance.md](./instance.md)）。
+   `updating` 解除后调用 `startOne`（单实例执行机制见 [instance.md](./instance.md)）。
 4. **前台组**（`Background=false`）：`runForegroundTasks` 顺序执行；
-   遇 `updating` 的实例重新排队等待，`failed` 的跳过。两组之间并行。
+   遇 `updating` 的实例重新排队等待。两组之间并行。
 5. 全部完成：汇总 `SchedulerResult` -> `NotificationService` 通知 ->
    `scheduler.Stop()` -> `TriggerCloseFunc()` -> 广播全局 `pending`。
 
 > 手动启动（`UpdateSchedulerState("start", "")`）会显式置 `AutoClose=false`，
 > 所以手动跑完不会触发关机/休眠。只有「启动即运行 / 调度器 cron」自动触发才允许结束后动作。
+
+## 队列与新一轮
+
+队列只存在于内存（`TaskManager.Queue`）：任务跑完后由 `SwitchRun`/`RemoveRun` 移到终止队列。
+一轮结束后队列和结果原地保留，不会立刻重置，也不会自动循环执行；下一轮开始时才按需要准备队列，
+所以应用打开后可以反复运行，不需要重启。
+
+每一轮都从 `Scheduler.BeginRound(name, reservation)`（`model/scheduler.go`）开始，它在同一步里决定并准备队列、
+把实例置为 `running`、清掉上一轮的错误，中间插不进别的启动或重置：
+
+| 启动方式 | 队列 |
+| --- | --- |
+| 应用打开后的第一轮 | 用启动时 `SyncWithDatabase` 按任务启用状态和优先级建好的队列 |
+| 定时轮次（实例 cron、调度器 cron，`reservation != nil`） | 总是按数据库重建：上一轮无论是完成、被手动停止、失败还是被用户改过，都不影响下一轮 |
+| 手动启动（主页 / 托盘 / API，`StartOne`、`StartAll`），上一轮正常跑完且之后没人改队列 | 按数据库重建，开始新一轮 |
+| 手动启动，其余情况 | 队列原样执行：手动停止后继续跑剩下的任务；失败后重试时只跑还在等待的任务；用户拖动或移动过的队列按用户的安排执行 |
+
+「上一轮正常跑完」记在 `TaskManager.RoundDone`（仅内存）：只有 `startOne` 走到队列末尾时置真，手动停止和失败都不置真。
+`UpdateQueue`（只被 `PATCH /api/scheduler/queue` 调用，即用户在主页拖动或移动任务）会清掉它，所以用户在某一轮之后
+重新安排的队列，包括主动清空的等待队列，下一次手动启动按安排执行，不会被数据库里的任务覆盖。
+
+重建队列的规则与启动时相同：启用的任务按优先级降序进入等待队列；禁用的任务留在终止队列，不会被重新启用。
+重建只改队列和错误状态，不清日志、不改任务配置。数据库读取失败时这一轮不开始，实例保持原状。
+
+失败不会挡住之后的定时执行：失败的实例在下一轮定时开始时重建队列并清除 `failed` 状态，再按启用的任务执行一遍；
+失败的状态和错误在那一轮开始之前一直保留。手动重试不重建队列，失败的任务留在终止队列，想让它再跑可以点重置按钮。
+
+### 手动重置队列
+
+`Scheduler.ResetQueues(names)`（`model/scheduler.go`）在空闲时按上面的规则重建队列，并清空实例的 `failed` 状态和 `LastError`：
+
+- 调度器正在运行，任一目标实例处于 `running` / `updating`，或有定时轮次已预约尚未启动时返回 `model.ErrQueueBusy`，
+  什么都不改。先校验全部实例、再加载全部队列、最后才写入，所以一次请求要么全部生效要么全部不变。
+- 只改队列和错误状态，不启动或停止任何任务，不触发结束后动作。
+
+| 入口 | 重置范围 | 说明 |
+| --- | --- | --- |
+| `POST /api/scheduler/queue/reset` | `instance_name` 指定的实例，省略则为全部实例 | 繁忙时返回 409 |
+| 主页等待队列标题栏的重置按钮 | 当前实例 | 调用上面的接口，运行或更新中时按钮禁用 |
+
+重置成功后通过 WebSocket 推送每个被重置实例的 `state`（`pending`）和 `queue`。`BroadcastQueue` 通过
+`Scheduler.GetTaskQueue` 在 `s.mu` 内取队列快照，因为队列会在任意时刻被轮次开始或重置改写。
+
+> 这里曾先后有过两个未发布的方案：每次定时运行之前无条件重置，以及独立的全局 / 实例「重置队列 Cron」。
+>> 两者都已移除。前者让手动安排的队列在定时运行时被覆盖；后者多出一套与运行时间分开的配置，用户要同时维护重置和运行两个时间。
+> 现在只保留「新一轮开始前自动准备队列」和手动重置按钮，用户仍然只设置什么时候运行。
+
+### 定时运行入口
+
+定时运行入口是 `service.ScheduledRun`（`backend/service/scheduler.go`），每个 cron job 各持一个：
+
+- `Start(s, names, start)` 先预约 `names`，**预约成功才把预约交给 `start`**。预约失败（调度器或实例仍在运行 / 更新中、
+  实例不存在等）时记录原因并跳过本次启动，队列、正在运行的任务和 `AutoClose` 都保持原样，等下一次 cron 再试。
+  因此上一轮没跑完时不会叠跑，被跳过的那一轮也不会放开结束后动作。
+- `start` 在 `TryLock` 保护下调用：上一次触发还在预约或启动时，新的触发直接跳过，同一个 cron job 不会同时启动两轮。
+  实例级入口的 `StartOneReserved` 是同步的，所以该实例上一轮结束前锁一直被持有。
+- 调度器 cron 预约的是全部就绪实例，只要其中一个实例仍在运行，整轮都会被跳过，没有「只跑一部分」的选项。
+
+### 启动预约
+
+定时轮次从触发到开始之间不能插进另一轮，也不能被重置，靠的是 `model.Scheduler` 里的短期预约（`Reservation`），
+它只在 `s.mu` 内切换状态，不会在任务执行期间持有锁：
+
+- `Scheduler.Reserve(names)` 把这些实例记为 `pending`，同一时刻只允许一个预约。调度器或任一实例正在运行 / 更新时拒绝。
+  预约存在期间，手动的 `ResetQueues` 返回 `ErrQueueBusy`，队列不会被改写。
+- 每一轮都从 `Scheduler.BeginRound(name, reservation)` 开始，它准备队列、把实例置为 `running` 并清掉上一轮的错误。
+  实例被别的预约持有时，手动启动（`reservation == nil`）被拒绝；实例正在运行或更新时同样被拒绝。
+  定时轮次带上自己的预约开始后，该实例的预约即被消费，全部实例开始后预约消失。
+- 实例级入口 `StartOneReserved` 在轮次没能开始时立即 `ReleaseReservation`。
+  调度器入口 `StartAllReserved` 的预约持续到整轮结束，因为 `StartAll` 是异步的，后面的实例还没开始。
+- `Scheduler.Stop()` 会清掉预约：用户停止调度器后，尚未开始的定时轮次不会再启动。
+  手动 `StartAll` 在有预约时整轮被拒绝，因此它不会借轮次结束时的 `Stop()` 误清掉定时轮次的预约。
+
+预约只协调「谁开始这一轮」，不改变任务执行和停止的方式。
 
 ## 结束后动作（auto-action）
 

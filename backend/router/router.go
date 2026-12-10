@@ -113,6 +113,7 @@ func SetupRouter() *gin.Engine {
 		scheduler := api.Group("/scheduler")
 		{
 			scheduler.PATCH("/queue", controller.UpdateTaskQueue)
+			scheduler.POST("/queue/reset", controller.ResetTaskQueue)
 			scheduler.PATCH("/state", controller.UpdateSchedulerState)
 			scheduler.GET("/queue/:instance_name", controller.GetTaskQueue)
 			scheduler.POST("/cron", controller.SetSchedulerCron)

@@ -79,6 +79,11 @@ curl -X PATCH http://127.0.0.1:48596/api/scheduler/state \
 curl -X POST http://127.0.0.1:48596/api/scheduler/cron \
   -H "Content-Type: application/json" \
   -d '{"cron_expr":"0 9 * * *"}'
+
+# 空闲时按任务的启用状态和优先级重建队列；省略 instance_name 则重建全部实例。
+# 调度器或该实例正在运行 / 更新，或定时轮次已预约等待启动时返回 409，队列不变。
+# 定时轮次和上一轮已跑完的手动启动会在开始时自行准备队列，这个接口用于空闲时手动重置，见 scheduler.md。
+curl -X POST "http://127.0.0.1:48596/api/scheduler/queue/reset?instance_name=demo"
 ```
 
 ### 设置
