@@ -34,7 +34,7 @@ function Control({ conf, path, label, onSaved }: { conf: Item; path: Path; label
 
   const commit = async (v: unknown) => {
     const changed = conf.type === "checkbox" ? Boolean(v) !== Boolean(committed.current)
-      : conf.type === "priority" ? Number(v) !== Number(committed.current) : String(v ?? "") !== String(committed.current ?? "");
+      : conf.type === "priority" || conf.type === "timeout" ? Number(v) !== Number(committed.current) : String(v ?? "") !== String(committed.current ?? "");
     if (!changed) return;
     const ok = await updateItem(path.inst, path.menu, path.task, path.group, path.item, v);
     if (ok) { committed.current = v; onSaved(); } else setVal(committed.current);
@@ -53,6 +53,7 @@ function Control({ conf, path, label, onSaved }: { conf: Item; path: Path; label
       return <Select label={label} className="w-full" value={val} options={opts} disabled={dis} onChange={(v) => { setVal(v); commit(v); }} />;
     }
     case "priority":
+    case "timeout":
       return (
         <Stepper value={Number(val) || 0} min={0} disabled={dis} labels={{ group: label, decrease: t("field.decrease"), increase: t("field.increase") }} onChange={(v) => {
           setVal(v); void commit(v);
@@ -98,7 +99,7 @@ function Row({ conf, path, label, help }: { conf: Item; path: Path; label: strin
   const [saved, setSaved] = useState(0);
   useEffect(() => { if (!saved) return; const id = setTimeout(() => setSaved(0), 1600); return () => clearTimeout(id); }, [saved]);
   if (conf.hidden) return null;
-  const compact = conf.type === "checkbox" || conf.type === "priority";
+  const compact = conf.type === "checkbox" || conf.type === "priority" || conf.type === "timeout";
   return (
     <div className="group/row relative flex items-center gap-6 px-3.5 py-2.5 max-[860px]:flex-col max-[860px]:items-stretch max-[860px]:gap-2 [&+&]:before:absolute [&+&]:before:left-4 [&+&]:before:right-0 [&+&]:before:top-0 [&+&]:before:h-px [&+&]:before:bg-line">
       <div className="min-w-0 flex-1">
@@ -191,7 +192,7 @@ export function ConfigView({ inst, menu, task }: { inst: string; menu: string; t
 
         {menu === "Project" && task === "General" && base && (
           <Section title={t("general.title")}>
-            {builtin([["language", "language"], ["work_dir", "workDir"], ["background", "background"], ["config_path", "configPath"], ["log_path", "logPath"], ["cron_expr", "cronExpr"]], "general")}
+            {builtin([["language", "language"], ["work_dir", "workDir"], ["background", "background"], ["config_path", "configPath"], ["log_path", "logPath"], ["cron_expr", "cronExpr"], ["instance_timeout", "instanceTimeout"]], "general")}
           </Section>
         )}
 

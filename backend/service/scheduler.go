@@ -3,6 +3,7 @@ package service
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"dacapo/backend/model"
 	"dacapo/backend/platform"
 	"dacapo/backend/utils"
@@ -302,8 +303,12 @@ func (s *SchedulerService) stopOne(instanceName string, err error) {
 	}
 }
 
-// runCommand executes a command and processes the output
+// RunCommand executes updater commands outside an instance run.
 func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, workDir string) error {
+	return s.runCommand(context.Background(), tm, command, workDir)
+}
+
+func (s *SchedulerService) runCommand(ctx context.Context, tm *model.TaskManager, command string, workDir string) error {
 	// Create command
 	args, err := shellwords.Parse(command)
 	if len(args) == 0 {
@@ -312,7 +317,7 @@ func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, wor
 	if err != nil {
 		return fmt.Errorf("failed to parse command: %w", err)
 	}
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	platform.ConfigureTaskCommand(cmd)
 
 	// Set environment variables
@@ -340,6 +345,9 @@ func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, wor
 		if errors.Is(err, ErrManualStop) {
 			return err
 		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return fmt.Errorf("failed to start command: %w", err)
 	}
 
@@ -360,7 +368,11 @@ func (s *SchedulerService) RunCommand(tm *model.TaskManager, command string, wor
 	// Wait for command to complete
 	err = cmd.Wait()
 	wg.Wait()
-	if tm.CommandFinished() {
+	manualStop := tm.CommandFinished()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if manualStop {
 		return ErrManualStop
 	}
 
@@ -514,10 +526,24 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 			Error:    err.Error(),
 		}
 	}
+	var istInfo model.InstanceInfo
+	if err := istInfo.GetByName(instanceName); err != nil {
+		return failWithError(fmt.Errorf("failed to get instance info: %w", err), "")
+	}
+	timeout := istInfo.InstanceTimeout
+	ctx := context.Background()
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(timeout)*time.Minute)
+		defer cancel()
+	}
 	s.wsService.BroadcastState(instanceName, model.StatusRunning)
 	s.wsService.BroadcastQueue(instanceName)
 
 	for len(tm.Queue.Waiting) > 0 {
+		if ctx.Err() != nil {
+			return failWithError(fmt.Errorf("instance timed out after %d minutes", timeout), tm.Queue.Running)
+		}
 		taskName := tm.SwitchRun()
 		s.wsService.BroadcastQueue(instanceName)
 
@@ -545,7 +571,7 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 		}
 
 		utils.Logger.Infof("[%s]: Running task <%s>: %s", instanceName, taskName, cmd)
-		if err := s.RunCommand(tm, cmd, istInfo.WorkDir); err != nil {
+		if err := s.runCommand(ctx, tm, cmd, istInfo.WorkDir); err != nil {
 			if errors.Is(err, ErrManualStop) {
 				return model.InstanceResult{
 					Name:     instanceName,
@@ -553,6 +579,9 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 					Success:  false,
 					Error:    "Manually stopped",
 				}
+			}
+			if errors.Is(err, context.DeadlineExceeded) {
+				err = fmt.Errorf("instance timed out after %d minutes", timeout)
 			}
 			return failWithError(err, taskName)
 		}

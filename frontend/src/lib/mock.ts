@@ -102,6 +102,7 @@ function build(spec: InstSpec, lang = "zh-CN"): { inst: Instance; tr: Translatio
           config_path: { type: "file", value: "./config/config.json" },
           log_path: { type: "folder", value: "./logs" },
           cron_expr: { type: "cron", value: spec.cron },
+          instance_timeout: { type: "timeout", value: 0 },
         },
       },
     },

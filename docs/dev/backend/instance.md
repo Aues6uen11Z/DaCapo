@@ -53,7 +53,7 @@ type TaskManager struct {
 3. 清空 `LastError`，置 `running`，广播状态与队列。
 4. 循环 `tm.SwitchRun()` 从 `Waiting` 取下一个任务：
    - 任务命令若以 `py ` 开头，替换为虚拟环境的 python（`utils.GetVenvPython`）。
-   - `RunCommand(tm, cmd, workDir)` 执行，stdout/stderr 流式处理后广播为 `log`。
+   - `runCommand(ctx, tm, cmd, workDir)` 执行，stdout/stderr 流式处理后广播为 `log`。
    - 出错 -> `stopOne(name, err)` 置 `failed`，存 `LastError`，广播错误日志，返回。
    - 手动停止（`ErrManualStop`）-> 直接返回，不改状态（停止状态由 stopOne 的手动分支处理）。
 5. 队列清空后置 `pending`。
@@ -66,6 +66,12 @@ type TaskManager struct {
   状态置 `failed`，记录 `LastError`，广播日志。
 
 `TaskManager.cmdMu` 同步 `Cancel`、`StartCommand` 与 `CommandFinished`：进程启动和写入 `Cmd` 在同一把锁下完成，启动前收到停止则不再启动；结束后清空 `Cmd` 并消费 `ManualStop`，新一轮开始时也清掉旧标记，避免影响后续任务的真实错误。进程终止仍使用 `Process.Kill`。
+
+## 实例超时
+
+实例通用设置 `Project.General._Base.instance_timeout` 为非负整数分钟数，默认 0 不限制。`startOne` 在实例真正开始执行任务前读取一次 `InstanceTimeout`，创建实例共用的 `context.WithTimeout`；排队等待、更新等待及后台并发限流等待不计时，前台与后台实例各自独立计时。所有任务的 `exec.CommandContext` 共用该截止时间，修改从下次实例运行生效。
+
+到期后结束当前进程并返回 `instance timed out after N minutes`，复用任务失败路径：实例置 `failed`、记录 `LastError`、写入并广播错误日志，当前任务移入 `Stopped`，剩余任务留在 `Waiting`，本轮该实例停止。每次取下一个任务前也检查截止时间，避免超时后启动剩余任务。手动停止仍优先返回 `ErrManualStop`；本轮结束释放定时器。更新流程的 `RunCommand` 沿用无超时执行，实例超时不限制环境安装。
 
 ## 全部启动：StartAll
 

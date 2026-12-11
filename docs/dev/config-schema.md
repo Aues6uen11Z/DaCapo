@@ -47,11 +47,12 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 | `select` | 下拉框 | 需配合 `option` |
 | `checkbox` | 复选框 | 布尔值 |
 | `priority` | 数字框 | 大于等于 0 的整数，数字越小越先运行；前端与保存接口拒绝负数、小数和非数字，前端沿用数字控件的 JavaScript 安全整数边界 |
+| `timeout` | 数字框 | 实例超时时间，单位分钟，非负整数；0 不限制，整个实例共用计时 |
 | `folder` | 目录选择框 | 文本框 + 选目录按钮 |
 | `file` | 文件选择框 | 文本框 + 选文件按钮 |
 | `cron` | cron 输入框 | 失焦校验表达式 |
 
-`priority`、`cron` 为内置项类型（分别用于 `_Base.priority`、`General.cron_expr`），自定义项一般使用其余 5 种。
+`priority`、`timeout`、`cron` 为内置项类型（分别用于 `_Base.priority`、`General.instance_timeout`、`General.cron_expr`），自定义项一般使用其余 5 种。
 
 ## 保留名称
 
@@ -66,7 +67,8 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 ## 内置项
 
 **General 菜单**（映射到 `InstanceInfo`）：`language`、`work_dir`、`background`、
-`config_path`、`log_path`、`cron_expr`。
+`config_path`、`log_path`、`cron_expr`、`instance_timeout`。
+`Project.General._Base.instance_timeout` 存于数据库 `InstanceInfo.InstanceTimeout`，默认 0；模板可指定整数分钟数及 `disabled`，创建与保存均拒绝负数、小数、非数字及超出 `time.Duration` 的值（最大 153722867 分钟）。旧实例由 GORM 自动补列并取 0；配置损坏时的兜底布局也显示此项。执行与失败行为见 [实例生命周期](./backend/instance.md)。
 
 **Update 菜单**（映射到 `InstanceInfo`）：`branch`、`auto_update`、`env_name`、
 `deps_path`、`python_version`；另有两个只读项 `local_path`、`template_rel_path`。

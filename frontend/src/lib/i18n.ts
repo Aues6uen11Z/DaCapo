@@ -106,6 +106,7 @@ const zh = {
     configPath: "配置路径",
     logPath: "日志路径",
     cronExpr: "Cron 表达式",
+    instanceTimeout: "超时时间",
     help: {
       language: "此实例显示的语言",
       workDir: "程序的工作目录，通常应该是项目根目录",
@@ -113,6 +114,7 @@ const zh = {
       configPath: "程序访问 JSON 配置文件的位置，具体到文件名",
       logPath: "日志所在目录的绝对路径，或相对于项目根目录的路径",
       cronExpr: "定时任务 Cron 表达式，留空不自动运行。例如每天 18 点执行，填写 “0 18 * * *”",
+      instanceTimeout: "单位：分钟。从实例开始运行起计时，超时后结束当前进程并停止剩余任务；0 表示不限制。修改从下次实例运行生效",
     },
   },
   update: {
@@ -427,6 +429,7 @@ const en: Dict = {
     configPath: "Config Path",
     logPath: "Log Path",
     cronExpr: "Cron Expression",
+    instanceTimeout: "Timeout",
     help: {
       language: "The language displayed in this instance",
       workDir: "The working directory of the program, usually the project root",
@@ -434,6 +437,7 @@ const en: Dict = {
       configPath: "Where your program reads its JSON configuration file, including the file name",
       logPath: "Absolute path (or path relative to the project root) of the log directory",
       cronExpr: "Cron expression for scheduled runs; leave empty to disable. e.g. “0 18 * * *” runs daily at 18:00",
+      instanceTimeout: "Minutes from when the instance starts running. A timeout ends the current process and stops remaining tasks; 0 means unlimited. Changes apply to the next instance run",
     },
   },
   update: {

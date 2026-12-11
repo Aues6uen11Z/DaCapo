@@ -243,6 +243,11 @@ func (s *InstanceService) loadTranslation(instanceName, lang string) (any, strin
 
 // UpdateInstance updates instance configuration
 func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, groupName, itemName string, value any) (any, error) {
+	if groupName == "_Base" && itemName == "instance_timeout" {
+		if _, err := model.ParseInstanceTimeout(value); err != nil {
+			return nil, err
+		}
+	}
 	if groupName == "_Base" && itemName == "priority" {
 		priority, ok := value.(float64)
 		if !ok || priority < 0 || math.IsInf(priority, 0) || priority != math.Trunc(priority) {
@@ -373,6 +378,11 @@ func (s *InstanceService) BuildLayout(istInfo *model.InstanceInfo, istConf *mode
 		Value: istInfo.CronExpr,
 	}
 	groupGeneralBase.Set("cron_expr", itemCronExpr)
+	groupGeneralBase.Set("instance_timeout", model.ItemConf{
+		Type:     "timeout",
+		Value:    istInfo.InstanceTimeout,
+		Disabled: istInfo.InstanceTimeoutDisabled,
+	})
 
 	// Custom settings from template configuration file
 	if tplMenuProject, ok := tplConf.OM.Get("Project"); ok {

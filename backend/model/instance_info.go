@@ -2,6 +2,8 @@ package model
 
 import (
 	"cmp"
+	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,16 +39,18 @@ type InstanceInfo struct {
 	EnvLastUpdate    time.Time
 
 	// general page
-	Language           string
-	WorkDir            string
-	WorkDirDisabled    bool
-	Background         bool
-	BackgroundDisabled bool
-	ConfigPath         string
-	ConfigPathDisabled bool
-	LogPath            string
-	LogPathDisabled    bool
-	CronExpr           string
+	Language                string
+	WorkDir                 string
+	WorkDirDisabled         bool
+	Background              bool
+	BackgroundDisabled      bool
+	ConfigPath              string
+	ConfigPathDisabled      bool
+	LogPath                 string
+	LogPathDisabled         bool
+	CronExpr                string
+	InstanceTimeout         int64 `gorm:"default:0"`
+	InstanceTimeoutDisabled bool
 
 	// auto-generated during instance creation, read-only
 	RepoURL         string
@@ -228,6 +232,16 @@ func (i *InstanceInfo) Create(istName, tplName string, tpl *TemplateConf) error 
 								setter(itemConf)
 							}
 						}
+						if taskName == "General" {
+							if item, exists := baseGroup.Get("instance_timeout"); exists {
+								timeout, err := ParseInstanceTimeout(item.Value)
+								if err != nil {
+									return err
+								}
+								i.InstanceTimeout = timeout
+								i.InstanceTimeoutDisabled = item.Disabled
+							}
+						}
 					}
 				}
 			}
@@ -254,6 +268,25 @@ func (i *InstanceInfo) Create(istName, tplName string, tpl *TemplateConf) error 
 	}
 
 	return nil
+}
+
+// ParseInstanceTimeout accepts whole minutes that fit in a time.Duration.
+func ParseInstanceTimeout(value any) (int64, error) {
+	var minutes float64
+	switch v := value.(type) {
+	case int:
+		minutes = float64(v)
+	case uint:
+		minutes = float64(v)
+	case float64:
+		minutes = v
+	default:
+		return 0, errors.New("超时时间必须是 0 到 153722867 之间的整数分钟")
+	}
+	if minutes < 0 || minutes != math.Trunc(minutes) || minutes > float64(math.MaxInt64/int64(time.Minute)) {
+		return 0, errors.New("超时时间必须是 0 到 153722867 之间的整数分钟")
+	}
+	return int64(minutes), nil
 }
 
 // GetByName retrieves an instance by name with its associated tasks
