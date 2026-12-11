@@ -1,8 +1,9 @@
 import { useCallback } from "react";
 import { create } from "zustand";
+import { App } from "../../bindings/dacapo/backend/app";
 import type { Backend } from "@/lib/backend";
 import { createBackend } from "@/lib/backend";
-import type { Layout, RspSettings, RspWSMessage, TaskQueue, Translation, UpdateProgressData } from "@/lib/types";
+import type { CloseAction, Layout, RspSettings, RspWSMessage, TaskQueue, Translation, UpdateProgressData } from "@/lib/types";
 import { detectLang, translate, type Lang } from "@/lib/i18n";
 import { platform } from "@/lib/platform";
 
@@ -11,6 +12,8 @@ export type ToastKind = "success" | "error" | "info" | "loading";
 export interface Toast { id: number; kind: ToastKind; title: string; desc?: string }
 export type SettingsSection = "instance" | "scheduler" | "notification" | "general" | "about";
 export type UpdatePhase = null | "ask" | "confirm" | "progress" | "restart";
+/** Answer to the Windows close prompt; "cancel" keeps the window open. */
+export type CloseResolution = CloseAction | "cancel";
 
 const MAX_LOG_LINES = 5000;
 const TRUNCATE_NOTICE = "--- Log truncated. Check local log file for full output. ---";
@@ -31,6 +34,8 @@ interface AppState {
   queues: Record<string, TaskQueue>;
   states: Record<string, string>;
   logs: Record<string, string[]>;
+  /** Lines dropped from the front of each instance's log by the MAX_LOG_LINES cap; keys rows stably. */
+  logBase: Record<string, number>;
   runningSince: Record<string, number>;
   schedulerRunning: boolean;
   updating: Record<string, boolean>;
@@ -49,6 +54,8 @@ interface AppState {
   settingsOpen: boolean;
   settingsSection: SettingsSection;
   createOpen: boolean;
+  /** The Windows close prompt is showing. */
+  closePrompt: boolean;
   theme: Theme;
   reduceMotion: boolean;
   toasts: Toast[];
@@ -62,6 +69,7 @@ interface AppState {
   reorderInstances: (names: string[]) => Promise<void>;
   updateQueue: (name: string, q: TaskQueue) => Promise<void>;
   toggleScheduler: () => Promise<void>;
+  resetQueue: (name?: string) => Promise<void>;
   toggleInstance: (name: string) => Promise<void>;
   updateRepoFor: (name: string, silent?: boolean) => Promise<void>;
   saveSettings: (patch: Partial<Omit<RspSettings, "language">>) => Promise<void>;
@@ -78,6 +86,7 @@ interface AppState {
   closeSettings: () => void;
   setSection: (s: SettingsSection) => void;
   setCreateOpen: (v: boolean) => void;
+  resolveClose: (action: CloseResolution) => Promise<void>;
   setTheme: (t: Theme) => void;
   setReduceMotion: (v: boolean) => void;
   clearLogs: (name: string) => void;
@@ -100,6 +109,7 @@ export const useApp = create<AppState>((set, get) => ({
   queues: {},
   states: {},
   logs: {},
+  logBase: {},
   runningSince: {},
   schedulerRunning: false,
   updating: {},
@@ -107,7 +117,7 @@ export const useApp = create<AppState>((set, get) => ({
   settings: {
     runOnStartup: false, schedulerCron: "", autoActionTrigger: "scheduler_end", autoActionCron: "",
     autoActionType: "none", maxBgConcurrent: 0, serverChanSendKey: "",
-    listenRemote: false, accessToken: "", autoStart: false,
+    listenRemote: false, accessToken: "", autoStart: false, closeAction: "ask",
   },
   update: { status: "unknown", error: "", current: "", latest: "", confirmed: false, phase: null, manual: false, progress: 0, progressDesc: "", confirmMsg: "" },
   active: "",
@@ -115,6 +125,7 @@ export const useApp = create<AppState>((set, get) => ({
   settingsOpen: false,
   settingsSection: "instance",
   createOpen: false,
+  closePrompt: false,
   theme: (localStorage.getItem(LS.theme) as Theme) || "light",
   reduceMotion: localStorage.getItem(LS.motion) === "1",
   toasts: [],
@@ -140,11 +151,13 @@ export const useApp = create<AppState>((set, get) => ({
       } else if (d.type === "log" && d.instance_name && d.content !== undefined) {
         const cur = s.logs[d.instance_name] ?? [];
         let next = [...cur, d.content];
+        let base = s.logBase[d.instance_name] ?? 0;
         if (next.length > MAX_LOG_LINES) {
+          base += next.length - MAX_LOG_LINES;
           next = next.slice(next.length - MAX_LOG_LINES);
           next[0] = TRUNCATE_NOTICE;
         }
-        set({ logs: { ...s.logs, [d.instance_name]: next } });
+        set({ logs: { ...s.logs, [d.instance_name]: next }, logBase: { ...s.logBase, [d.instance_name]: base } });
       } else if (d.type === "file_change" && d.instance_name) {
         get().loadInstance(d.instance_name).catch(console.error);
       } else if (d.type === "instances_changed") {
@@ -210,6 +223,7 @@ export const useApp = create<AppState>((set, get) => ({
           listenRemote: s.listenRemote ?? false,
           accessToken: s.accessToken || "",
           autoStart: s.autoStart ?? false,
+          closeAction: valid(s.closeAction, ["ask", "background", "quit"], "ask") as CloseAction,
         },
       });
       if (!s.language) await get().setLang(lang);
@@ -301,9 +315,10 @@ export const useApp = create<AppState>((set, get) => ({
       const { [name]: _state, ...states } = s.states;
       const { [name]: _queue, ...queues } = s.queues;
       const { [name]: _log, ...logs } = s.logs;
+      const { [name]: _base, ...logBase } = s.logBase;
       const { [name]: _tab, ...tabs } = s.tabs;
       const { [name]: _updated, ...updated } = s.updated;
-      set({ layout, ready, order, states, queues, logs, tabs, updated, active: s.active === name ? order[0] ?? "" : s.active });
+      set({ layout, ready, order, states, queues, logs, logBase, tabs, updated, active: s.active === name ? order[0] ?? "" : s.active });
       await get().loadInstance().catch((e) => get().toast("error", get().t("errors.loadInstances"), errMsg(e)));
     } catch (e) {
       get().toast("error", get().t("errors.deleteInstance"), errMsg(e));
@@ -337,6 +352,14 @@ export const useApp = create<AppState>((set, get) => ({
       await get().backend!.updateSchedulerState(get().schedulerRunning ? "stop" : "start");
     } catch (e) {
       get().toast("error", get().t("errors.toggleScheduler"), errMsg(e));
+    }
+  },
+
+  async resetQueue(name) {
+    try {
+      await get().backend!.resetQueue(name);
+    } catch (e) {
+      get().toast("error", get().t("errors.resetQueue"), errMsg(e));
     }
   },
 
@@ -432,9 +455,21 @@ export const useApp = create<AppState>((set, get) => ({
   closeSettings: () => set({ settingsOpen: false }),
   setSection: (s) => set({ settingsSection: s, createOpen: false }),
   setCreateOpen: (v) => set({ createOpen: v }),
+  // The chosen action is saved before it runs, so the prompt never shows again
+  // unless saving failed. "cancel" leaves the window and the preference alone.
+  async resolveClose(action) {
+    set({ closePrompt: false });
+    if (action === "cancel") { void App.ResolveClose(action).catch(() => {}); return; }
+    await get().saveSettings({ closeAction: action });
+    try {
+      await App.ResolveClose(action);
+    } catch (e) {
+      get().toast("error", get().t("errors.resolveClose"), errMsg(e));
+    }
+  },
   setTheme: (theme) => { localStorage.setItem(LS.theme, theme); set({ theme }); },
   setReduceMotion: (v) => { localStorage.setItem(LS.motion, v ? "1" : "0"); set({ reduceMotion: v }); },
-  clearLogs: (name) => set({ logs: { ...get().logs, [name]: [] } }),
+  clearLogs: (name) => set({ logs: { ...get().logs, [name]: [] }, logBase: { ...get().logBase, [name]: 0 } }),
 }));
 
 /* ───── Translation helpers (port of i18n/useTranslation) ───── */

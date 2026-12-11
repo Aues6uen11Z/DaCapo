@@ -27,7 +27,7 @@ function HomeNavItem({ inst, label, onNavigate }: { inst: string; label: string;
   );
 }
 
-function NavItem({ inst, id, label, running, onNavigate }: { inst: string; id: string; label: string; running?: boolean; onNavigate: () => void }) {
+function NavItem({ inst, id, label, onNavigate }: { inst: string; id: string; label: string; onNavigate: () => void }) {
   const selected = useApp((s) => (s.tabs[inst] || "Home") === id);
   const setTab = useApp((s) => s.setTab);
   return (
@@ -44,7 +44,6 @@ function NavItem({ inst, id, label, running, onNavigate }: { inst: string; id: s
       {selected && <motion.span layoutId={`nav-pill-${inst}`} className="absolute inset-0 rounded-[7px] bg-bg-2/85 bg-linear-to-r from-transparent to-accent/[0.07]" transition={spring} />}
       {selected && <motion.span layoutId={`nav-bar-${inst}`} transition={spring} className="absolute inset-y-1.5 -right-1.5 w-[2.5px] rounded-l-full bg-fg" />}
       <span className="relative min-w-0 flex-1 truncate">{label}</span>
-      {running && <span className="dot-live relative size-1.5 shrink-0 rounded-full" />}
     </button>
   );
 }
@@ -85,7 +84,6 @@ function InstanceNav({ inst, navId, open, onNavigate }: { inst: string; navId: s
   const t = useT();
   const layout = useApp((s) => s.layout[inst]);
   const tr = makeTr(useApp((s) => s.translation[inst]));
-  const runningTask = useApp((s) => s.queues[inst]?.running);
   if (!layout) return null;
   return (
     <nav
@@ -108,7 +106,7 @@ function InstanceNav({ inst, navId, open, onNavigate }: { inst: string; navId: s
         ) : (
           <NavGroup key={menu} title={tr.menu(menu)}>
             {Object.keys(layout[menu]).map((task) => (
-              <NavItem key={task} inst={inst} id={task} label={tr.task(menu, task)} running={runningTask === task} onNavigate={onNavigate} />
+              <NavItem key={task} inst={inst} id={task} label={tr.task(menu, task)} onNavigate={onNavigate} />
             ))}
           </NavGroup>
         ),

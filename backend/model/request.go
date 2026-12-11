@@ -65,4 +65,5 @@ type ReqUpdateSettings struct {
 	ListenRemote      *bool   `json:"listenRemote"`
 	AccessToken       *string `json:"accessToken"`
 	AutoStart         *bool   `json:"autoStart"`
+	CloseAction       *string `json:"closeAction"`
 }

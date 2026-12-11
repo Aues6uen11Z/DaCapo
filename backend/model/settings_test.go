@@ -98,3 +98,68 @@ func TestSettingsPreservesServerChanMaxSendKey(t *testing.T) {
 		t.Fatalf("ServerChanSendKey = %q, want %q", loaded.ServerChanSendKey, wantKey)
 	}
 }
+
+func TestLoadSettingsDefaultsCloseActionToAsk(t *testing.T) {
+	for name, content := range map[string]string{
+		"missing key":   "language: zh-CN\n",
+		"unknown value": "close_action: minimise\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.yml")
+			if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+				t.Fatal(err)
+			}
+			settings, err := loadSettingsFromFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settings.CloseAction != CloseActionAsk {
+				t.Fatalf("got %q, want %q", settings.CloseAction, CloseActionAsk)
+			}
+		})
+	}
+}
+
+func TestLoadSettingsKeepsSavedCloseAction(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.yml")
+	if err := os.WriteFile(path, []byte("close_action: quit\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := loadSettingsFromFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.CloseAction != CloseActionQuit {
+		t.Fatalf("got %q, want %q", settings.CloseAction, CloseActionQuit)
+	}
+}
+
+func TestUpdateSettingsValidatesCloseAction(t *testing.T) {
+	original := settingsFilePath
+	settingsFilePath = filepath.Join(t.TempDir(), "settings.yml")
+	defer func() { settingsFilePath = original }()
+
+	invalid := "minimise"
+	if err := UpdateSettings(&ReqUpdateSettings{CloseAction: &invalid}); err == nil {
+		t.Fatal("expected an unknown close action to be rejected")
+	}
+	settings, err := LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.CloseAction != CloseActionAsk {
+		t.Fatalf("rejected update changed the preference to %q", settings.CloseAction)
+	}
+
+	valid := CloseActionBackground
+	if err := UpdateSettings(&ReqUpdateSettings{CloseAction: &valid}); err != nil {
+		t.Fatal(err)
+	}
+	settings, err = LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.CloseAction != CloseActionBackground {
+		t.Fatalf("got %q, want %q", settings.CloseAction, CloseActionBackground)
+	}
+}

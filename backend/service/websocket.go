@@ -79,14 +79,14 @@ func (s *WebSocketService) SendState(conn *websocket.Conn) {
 // BroadcastQueue broadcasts queue updates
 func (s *WebSocketService) BroadcastQueue(istName string) {
 	scheduler := model.GetScheduler()
-	tm := scheduler.GetTaskManager(istName)
-	if tm == nil {
+	queue, ok := scheduler.GetTaskQueue(istName)
+	if !ok {
 		return
 	}
 	update := model.RspTaskQueue{
 		Type:         "queue",
 		InstanceName: istName,
-		Queue:        tm.Queue,
+		Queue:        queue,
 	}
 	utils.GetWSManager().BroadcastJSON(update)
 }

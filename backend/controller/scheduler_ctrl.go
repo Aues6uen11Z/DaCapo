@@ -3,6 +3,7 @@ package controller
 import (
 	"dacapo/backend/model"
 	"dacapo/backend/utils"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -65,6 +66,37 @@ func UpdateSchedulerState(c *gin.Context) {
 	}
 
 	Services.SchedulerService().UpdateSchedulerState(req.Type, req.InstanceName)
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    model.StatusSuccess.Code,
+		"message": model.StatusSuccess.Message,
+		"detail":  "",
+	})
+}
+
+// ResetTaskQueue rebuilds the task queue from the database for the instance in
+// the instance_name query, or for every instance when it is omitted. The
+// request is refused while the scheduler or the instance is running or updating.
+func ResetTaskQueue(c *gin.Context) {
+	names := []string{c.Query("instance_name")}
+	var err error
+	if names[0] == "" {
+		if names, err = model.GetAllIstNames(); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list instances"})
+			utils.Logger.Error("Failed to list instances:", err)
+			return
+		}
+	}
+
+	if err := Services.SchedulerService().ResetQueues(names); err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, model.ErrQueueBusy) {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		utils.Logger.Error("Failed to reset task queues:", err)
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,

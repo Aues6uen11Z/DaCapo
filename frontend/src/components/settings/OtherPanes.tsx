@@ -141,6 +141,7 @@ export function GeneralPane() {
   const backend = useApp((x) => x.backend);
   const toast = useApp((x) => x.toast);
   const save = useApp((x) => x.saveSettings);
+  const closeAction = useApp((x) => x.settings.closeAction);
   const listenRemote = useApp((x) => x.settings.listenRemote);
   const token = useApp((x) => x.settings.accessToken);
   const [tokenDraft, setTokenDraft] = useState(token);
@@ -178,6 +179,15 @@ export function GeneralPane() {
           <Switch label={t("settings.motion")} checked={reduce} onChange={setReduce} />
         </SRow>
       </Group>
+      {platform() === "windows" && (
+        <Group title={t("settings.closeWindow")}>
+          <SRow label={t("settings.closeAction")} desc={t("settings.closeActionDesc")} stack>
+            <Segmented label={t("settings.closeAction")} value={closeAction} onChange={(v) => save({ closeAction: v })} options={[
+              { value: "ask", label: t("settings.closeAsk") }, { value: "background", label: t("settings.closeBackground") }, { value: "quit", label: t("settings.closeQuit") },
+            ]} />
+          </SRow>
+        </Group>
+      )}
       <Group title={t("settings.network")} footer={listenRemote ? t("settings.accessTokenHelp") : undefined}>
         <SRow label={t("settings.listenRange")} desc={t("settings.listenRangeDesc")} stack>
           <Segmented label={t("settings.listenRange")} value={listenRemote ? "lan" : "local"} onChange={(v) => setListenRemote(v === "lan")} options={[

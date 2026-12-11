@@ -6,7 +6,7 @@ import { Rail } from "@/components/Rail";
 import { InstanceView } from "@/components/InstanceView";
 import { WindowChrome } from "@/components/TitleBar";
 import { SettingsWindow } from "@/components/settings/SettingsWindow";
-import { AppUpdateDialog, Splash, Toaster, Welcome } from "@/components/Overlays";
+import { AppUpdateDialog, ClosePrompt, Splash, Toaster, Welcome } from "@/components/Overlays";
 
 let booting = false;
 
@@ -31,7 +31,7 @@ function useShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const s = useApp.getState();
-      if (!s.booted || s.update.phase) return;
+      if (!s.booted || s.update.phase || s.closePrompt) return;
       if (e.key === ",") { e.preventDefault(); s.settingsOpen ? s.closeSettings() : s.openSettings(); }
       else if (/^[1-9]$/.test(e.key) && !s.settingsOpen) {
         const name = s.order[Number(e.key) - 1];
@@ -51,7 +51,7 @@ export default function App() {
   const hasInstances = useApp((s) => s.order.length > 0);
   const reduce = useApp((s) => s.reduceMotion);
   const lang = useApp((s) => s.lang);
-  const dialog = useApp((s) => s.settingsOpen || Boolean(s.update.phase));
+  const dialog = useApp((s) => s.settingsOpen || s.closePrompt || Boolean(s.update.phase));
   useThemeClass();
   useShortcuts();
 
@@ -109,6 +109,7 @@ export default function App() {
         </div>
       </div>
       <SettingsWindow />
+      <ClosePrompt />
       <AppUpdateDialog />
       <Toaster />
       <AnimatePresence>{!booted && <Splash key="splash" />}</AnimatePresence>

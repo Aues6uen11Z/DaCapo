@@ -207,6 +207,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Status"
+  /api/scheduler/queue/reset:
+    post:
+      tags: [scheduler]
+      summary: Rebuild the task queue from the database (active flag and priority) for one instance, or for every instance when instance_name is omitted. A round that starts after the previous round of the instance ran to its end prepares the queue the same way by itself; this endpoint is for resetting while idle.
+      parameters:
+        - name: instance_name
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Queues rebuilt; the new queues are also pushed over WebSocket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "409":
+          description: Refused because the scheduler or the instance is running or updating; nothing changed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "the scheduler or the instance is running or updating: demo"
   /api/scheduler/queue/{instance_name}:
     parameters:
       - $ref: "#/components/parameters/InstanceName"

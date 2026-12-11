@@ -445,6 +445,19 @@ button:not(:disabled), a {
   to { opacity: 1; transform: translateY(0); }
 }
 .log-row { padding-inline: 12px; }
+/* Token colours inside a log line; the line itself stays as written. */
+.log-info { color: var(--fg-2); }
+.log-warn { color: var(--warn); }
+.log-error { color: var(--err); font-weight: 600; }
+.log-success { color: var(--ok); }
+.log-debug, .log-time, .log-muted, .log-none { color: var(--fg-3); }
+.log-none { font-style: italic; }
+.log-path, .log-url { color: var(--info); }
+.log-url { text-decoration: underline; text-underline-offset: 2px; }
+.log-number, .log-string { color: var(--fg); }
+.log-true { color: var(--ok); }
+.log-false { color: var(--err); }
+.log-bracket { color: var(--fg-2); font-weight: 600; }
 
 @container logs (max-width: 470px) {
   .log-wide { display: none !important; }
