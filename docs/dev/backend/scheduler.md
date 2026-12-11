@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/model/db.go`、`backend/model/priority_migrated.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/model/db.go`、`backend/model/priority_migrated.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`、`backend/platform/process_windows.go`、`backend/platform/process_other.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -69,9 +69,18 @@ type Scheduler struct {
 
 录制输入框获得焦点时，经 Wails `App.SetShortcutRecording(true)` 临时释放两个绑定，保证已注册的按键也能录制；输入框或窗口失焦、Esc 或离开页面时恢复，恢复失败也显示错误。全局快捷键占用其他软件的同一按键。Linux Wayland 通过系统 Portal 对话框确认，最终按键以系统选择为准。
 
-`StopForeground` 查询 `Background=false` 且当前运行的第一个实例，复用 `stopOne` → `Scheduler.CancelTask` → `TaskManager.Cancel`，终止该实例当前命令，把当前任务移入终止队列，保留该实例未执行的任务；该实例本轮退出，`runForegroundTasks` 继续后续实例，后台任务和调度器保持运行。没有运行中的前台实例时不做操作；单独手动启动的前台实例也可停止。进程终止和启动共用 `TaskManager.cmdMu`，沿用现有 `Process.Kill`。
+`StopForeground` 查询 `Background=false` 且当前运行的第一个实例，复用 `stopOne` → `Scheduler.CancelTask` → `TaskManager.Cancel`，终止该实例当前命令及其进程树，把当前任务移入终止队列，保留该实例未执行的任务；该实例本轮退出，`runForegroundTasks` 继续后续实例，后台任务和调度器保持运行。没有运行中的前台实例时不做操作；单独手动启动的前台实例也可停止。进程终止和启动共用 `TaskManager.cmdMu`。
 
 独立后端加浏览器没有 Wails，全局快捷键只保存，不注册也不在窗口内触发；界面显示需使用桌面应用。
+
+## 任务进程树
+
+默认跟踪任务进程树，无设置项。界面停止、停止当前前台任务快捷键、实例超时、`StopAll` 和程序正常退出共用 `TaskManager.Cancel`；`StopAll` 也结束单独启动的实例。桌面退出通过 `App.ServiceShutdown`，无头退出通过 `backend/server.go` 调用同一入口。
+
+- Windows：启动前创建 Job Object，只设置 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`，启动后立刻把进程加入 Job，不挂起启动。取消时关闭 Job 句柄，结束 Job 中的进程；正常完成（含命令自行失败）先清除该标志再关闭句柄，保留任务留下的子进程。Job 创建、配置或进程启动失败时关闭句柄；加入 Job 失败时结束并回收已启动的进程、关闭句柄并报告启动错误。支持 Windows 8 以后的嵌套 Job，不限制任务自己创建的子 Job；启动与加入 Job 之间创建的子进程可能未被跟踪。
+- macOS / Linux：启动时 `Setpgid=true`，取消时向 `-pid` 发送 `SIGKILL`，结束同一进程组中的所有进程；正常完成只丢弃进程组跟踪。主动 `setsid` 或切换到另一进程组的子进程继续运行。
+
+任务父进程先退出时，`cmd.Wait` 结束并释放跟踪，即使子进程仍在运行；之后的停止和程序退出只处理当前任务，保留下来的子进程继续运行。Unix 上强制杀死 DaCapo 自身时，正常退出清理无法执行。
 
 ## 队列与新一轮
 

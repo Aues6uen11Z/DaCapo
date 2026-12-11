@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"dacapo/backend/model"
-	"dacapo/backend/platform"
 	"dacapo/backend/utils"
 	"errors"
 	"fmt"
@@ -318,7 +317,10 @@ func (s *SchedulerService) runCommand(ctx context.Context, tm *model.TaskManager
 		return fmt.Errorf("failed to parse command: %w", err)
 	}
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	platform.ConfigureTaskCommand(cmd)
+	cmd.Cancel = func() error {
+		tm.Cancel()
+		return nil
+	}
 
 	// Set environment variables
 	cmd.Env = append(os.Environ(),
@@ -834,10 +836,6 @@ func (s *SchedulerService) runForegroundTasks(tasks []string, resultChan chan<- 
 func (s *SchedulerService) StopAll() {
 	utils.Logger.Info("Stopping all running instances...")
 	scheduler := model.GetScheduler()
-	if !scheduler.IsRunning {
-		utils.Logger.Info("Scheduler is not running")
-		return
-	}
 
 	// Stop the scheduler
 	s.setRunning(false)
@@ -851,8 +849,7 @@ func (s *SchedulerService) StopAll() {
 	}
 	// Stop all running instances
 	for _, ist := range instances {
-		tm := scheduler.GetTaskManager(ist.Name)
-		if tm != nil && tm.Status == model.StatusRunning {
+		if scheduler.TaskRunning(ist.Name) {
 			s.stopOne(ist.Name, nil)
 		}
 	}

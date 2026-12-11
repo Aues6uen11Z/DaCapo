@@ -78,16 +78,6 @@ func run() error {
 	cronStopped := c.Stop()
 	schedulerService := service.GetServiceManager().SchedulerService()
 	schedulerService.UpdateSchedulerState("stop", "")
-	var instances []model.InstanceInfo
-	if err := model.GetAllInstances(&instances); err != nil {
-		utils.Logger.Errorf("Failed to get instances during shutdown: %v", err)
-	} else {
-		for _, instance := range instances {
-			if tm := model.GetScheduler().GetTaskManager(instance.Name); tm != nil && tm.Status == model.StatusRunning {
-				schedulerService.UpdateSchedulerState("stop", instance.Name)
-			}
-		}
-	}
 	<-cronStopped.Done()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

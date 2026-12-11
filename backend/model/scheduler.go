@@ -1,6 +1,7 @@
 package model
 
 import (
+	"dacapo/backend/platform"
 	"dacapo/backend/utils"
 	"errors"
 	"fmt"
@@ -60,6 +61,7 @@ type TaskManager struct {
 	// arrangement made after a round runs as it is. It lives in memory only.
 	RoundDone bool
 	cmdMu     sync.Mutex // Protects command start, cancellation and cleanup.
+	process   *platform.TaskProcess
 }
 
 // SwitchRun switches to the next task in the queue and returns its name
@@ -90,9 +92,11 @@ func (tm *TaskManager) Cancel() {
 	defer tm.cmdMu.Unlock()
 
 	tm.ManualStop = true
-	if tm.Cmd != nil && tm.Cmd.Process != nil {
-		if err := tm.Cmd.Process.Kill(); err != nil {
-			utils.Logger.Errorf("[%s]: Failed to kill process: %v", tm.InstanceName, err)
+	if tm.process != nil {
+		if err := tm.process.Close(true); err != nil {
+			utils.Logger.Errorf("[%s]: Failed to terminate task process tree: %v", tm.InstanceName, err)
+		} else {
+			tm.process = nil
 		}
 	}
 }
@@ -100,16 +104,24 @@ func (tm *TaskManager) Cancel() {
 // StartCommand starts and publishes the process in the same step as cancellation.
 func (tm *TaskManager) StartCommand(cmd *exec.Cmd) error {
 	tm.cmdMu.Lock()
-	defer tm.cmdMu.Unlock()
 
 	if tm.ManualStop {
 		tm.ManualStop = false
+		tm.cmdMu.Unlock()
 		return ErrManualStop
 	}
-	if err := cmd.Start(); err != nil {
+	process, err := platform.StartTaskCommand(cmd)
+	if err != nil {
+		tm.cmdMu.Unlock()
+		// Wait outside cmdMu so a context cancellation can finish its callback.
+		if cmd.Process != nil {
+			cmd.Wait()
+		}
 		return err
 	}
 	tm.Cmd = cmd
+	tm.process = process
+	tm.cmdMu.Unlock()
 	return nil
 }
 
@@ -119,6 +131,12 @@ func (tm *TaskManager) CommandFinished() bool {
 	defer tm.cmdMu.Unlock()
 
 	manualStop := tm.ManualStop
+	if tm.process != nil {
+		if err := tm.process.Close(false); err != nil {
+			utils.Logger.Errorf("[%s]: Failed to release task process tree: %v", tm.InstanceName, err)
+		}
+		tm.process = nil
+	}
 	tm.Cmd = nil
 	tm.ManualStop = false
 	return manualStop

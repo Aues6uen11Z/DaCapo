@@ -61,11 +61,11 @@ type TaskManager struct {
 ## 停止：两条路径
 
 - **手动停止**：`UpdateSchedulerState("stop", name)` -> `stopOne(name, nil)`（err 为 nil）。
-  `CancelTask` kill 子进程并置 `ManualStop=true`，状态置 `pending`，`RemoveRun` 把当前任务移入 `Stopped`。
+  `CancelTask` 终止任务进程树并置 `ManualStop=true`，状态置 `pending`，`RemoveRun` 把当前任务移入 `Stopped`。
 - **任务失败**：`startOne` 内 `failWithError` -> `stopOne(name, err)`（err 非 nil）。
   状态置 `failed`，记录 `LastError`，广播日志。
 
-`TaskManager.cmdMu` 同步 `Cancel`、`StartCommand` 与 `CommandFinished`：进程启动和写入 `Cmd` 在同一把锁下完成，启动前收到停止则不再启动；结束后清空 `Cmd` 并消费 `ManualStop`，新一轮开始时也清掉旧标记，避免影响后续任务的真实错误。进程终止仍使用 `Process.Kill`。
+`TaskManager.cmdMu` 同步 `Cancel`、`StartCommand` 与 `CommandFinished`：进程启动、创建平台跟踪资源和写入 `Cmd` 在同一把锁下完成，启动前收到停止则不再启动；结束后释放跟踪资源、清空 `Cmd` 并消费 `ManualStop`，新一轮开始时也清掉旧标记，避免影响后续任务的真实错误。`CommandContext.Cancel` 同样调用 `TaskManager.Cancel`，超时结束整个进程树，返回原来的实例超时错误。平台实现与边界见 [任务进程树](./scheduler.md#任务进程树)。
 
 ## 实例超时
 
