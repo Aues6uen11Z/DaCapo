@@ -98,7 +98,7 @@ paths:
       - $ref: "#/components/parameters/InstanceName"
     get:
       tags: [instance]
-      summary: Get a single instance (template name, ready state, layout, translation)
+      summary: Get a single instance (template name, ready state, layout, translation, runtime state)
       responses:
         "200":
           description: Instance details
@@ -512,6 +512,10 @@ components:
           description: Instance layout generated from the template (arbitrary JSON)
         translation:
           description: Instance translation (arbitrary JSON)
+        state:
+          type: string
+          enum: [pending, running, updating, failed]
+          description: Current in-memory instance state, from the same source as WebSocket state messages; present only on successful single-instance responses. Normal completion and manual stop return pending; failure returns failed. Read failure details from local instance logs.
         errors:
           type: object
           additionalProperties:

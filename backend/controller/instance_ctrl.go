@@ -142,6 +142,8 @@ func GetInstance(c *gin.Context) {
 		errMsgs[instanceName] = errMsg
 	}
 
+	state, _ := model.GetScheduler().TaskState(instanceName)
+
 	c.JSON(http.StatusOK, model.RspGetInstance{
 		Code:            model.StatusSuccess.Code,
 		Message:         model.StatusSuccess.Message,
@@ -150,6 +152,7 @@ func GetInstance(c *gin.Context) {
 		Ready:           map[string]bool{instanceName: ready},
 		Layout:          map[string]any{instanceName: layout},
 		Translation:     map[string]any{instanceName: translation},
+		State:           state,
 		Errors:          errMsgs,
 	})
 }

@@ -320,6 +320,7 @@ export function createMockBackend(): Backend {
       const res: RspGetInstance = { working_template: [], ready: {}, layout: {}, translation: {} };
       for (const n of names) {
         if (!layout[n]) continue;
+        if (name) res.state = states[n];
         res.layout[n] = clone(layout[n]); res.ready[n] = ready[n]; res.translation[n] = clone(translation[n]);
         if (specByName[n]) res.working_template.push(specByName[n].tpl);
       }

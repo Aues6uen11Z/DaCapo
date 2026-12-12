@@ -1,6 +1,6 @@
 # 实例生命周期
 
-> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/service/instance.go`、`backend/controller/instance_ctrl.go`、`frontend/src/components/settings/InstancesPane.tsx`
+> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/model/response.go`、`backend/service/instance.go`、`backend/controller/instance_ctrl.go`、`frontend/src/components/settings/InstancesPane.tsx`
 
 ## 状态机
 
@@ -45,6 +45,8 @@ type TaskManager struct {
 
 `Scheduler`（单例，`model.GetScheduler()`）还有 `IsRunning`、`CronExpr`、`AutoClose`、`CloseFunc`。
 `SyncWithDatabase()` 会让 `TaskManagers` 与数据库中的实例保持一致（新增/移除）。
+
+`GET /api/instance/:instance_name` 成功响应的 `state` 通过 `Scheduler.TaskState` 在 `Scheduler.mu` 内读取 `TaskManager.Status`，与 WebSocket 状态同源；正常结束和手动停止返回 `pending`，任务出错返回 `failed`。列表和错误响应不带该字段，失败原因读取本地实例日志。
 
 ## 启动单个实例：StartOne
 

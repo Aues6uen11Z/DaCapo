@@ -51,6 +51,7 @@ export interface RspGetInstance {
   ready: Record<string, boolean>;
   layout: Layout;
   translation: Record<string, Translation>;
+  state?: string;
   errors?: Record<string, string>;
 }
 

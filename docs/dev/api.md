@@ -1,6 +1,6 @@
 # DaCapo HTTP API
 
-> 相关文件：`backend/router/router.go`、`backend/controller/openapi.yaml`、`backend/controller/openapi_ctrl.go`、`frontend/vite.config.ts`
+> 相关文件：`backend/router/router.go`、`backend/controller/instance_ctrl.go`、`backend/model/response.go`、`backend/model/scheduler.go`、`backend/controller/openapi.yaml`、`backend/controller/openapi_ctrl.go`、`frontend/vite.config.ts`
 
 DaCapo 后端是 Gin，监听 `:48596`。所有业务接口挂在 `/api` 下，返回 JSON。AI
 agent 不需要源码——运行中的实例就自带完整契约。
@@ -33,6 +33,8 @@ curl -H "Authorization: Bearer <token>" http://127.0.0.1:48596/api/settings
 ## 常用示例
 
 ### 实例
+
+`GET /api/instance/<name>` 成功响应额外返回字符串 `state`，通过 `Scheduler.TaskState` 加锁读取内存中的 `TaskManager.Status`，与 WebSocket 状态同源。可轮询该接口：`pending` 为待运行（正常结束或手动停止后也回到此状态），`running` 为运行中，`updating` 为更新中，`failed` 为任务出错；先观察到 `running`，再等待 `pending` 或 `failed` 判断本轮结束。失败原因读取本地实例日志。列表和错误响应不带 `state`。
 
 ```bash
 # 列出所有实例

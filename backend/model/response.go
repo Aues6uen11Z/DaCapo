@@ -26,6 +26,7 @@ type RspGetInstance struct {
 	Ready           map[string]bool `json:"ready"`
 	Layout          any             `json:"layout"`
 	Translation     any             `json:"translation"`
+	State           string          `json:"state,omitempty"`
 
 	// Instances with broken templates/configs get a fallback layout; Errors records the reason (instance name -> reason)
 	Errors map[string]string `json:"errors,omitempty"`
