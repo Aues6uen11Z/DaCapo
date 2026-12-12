@@ -15,6 +15,16 @@ The `darwin` directory holds the bundle metadata, launcher and macOS-only icon. 
 From the repository root on a Mac with Xcode Command Line Tools installed:
 
 ```sh
+wails3 build
+wails3 dev
+wails3 package
+```
+
+These tasks build `build/bin/DaCapo`, run a development `DaCapo.dev.app`, and package a native-architecture `DaCapo.app`. The production bundle uses the same data-directory launcher as the release package below.
+
+For the versioned universal release ZIP, keep using:
+
+```sh
 (cd frontend && npm ci && npm run build)
 bash build/darwin/package.sh 1.2.3
 ```

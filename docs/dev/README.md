@@ -12,6 +12,7 @@
 | 想了解 | 读这个 |
 | --- | --- |
 | 整体架构、技术栈、一次请求的链路 | [architecture.md](./architecture.md) |
+| macOS / Windows 桌面构建、开发启动与 macOS 打包 | [build.md](./build.md) |
 | Linux 无桌面启动 Go 后端与 Vite | [linux-headless.md](./linux-headless.md) |
 | ServiceManager 依赖注入、各 Service 职责 | [architecture.md](./architecture.md#服务层与依赖注入) |
 | WebSocket 实时通信、消息类型、广播路径 | [architecture.md](./architecture.md#websocket-实时通信) |
@@ -29,6 +30,7 @@
 docs/dev/
   README.md              本索引
   architecture.md        架构、技术栈、分层、依赖注入、路由、WebSocket
+  build.md               桌面任务入口、macOS 开发与发布打包
   config-schema.md       模板/实例配置的四层结构与保留名称
   backend/
     instance.md          实例状态机、TaskManager、StartOne/stopOne
