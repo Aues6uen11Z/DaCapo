@@ -40,6 +40,9 @@ type Scheduler struct {
 
 前两类由 `SchedulerService.AddSchedulerCrons(c, instances, settings.SchedulerCron)`（`backend/service/scheduler.go`）注册，
 不依赖 Wails，测试里用同一个 `cron.New()` 驱动它。
+服务保存这个 timer 和运行 job 的 ID；全局设置、实例 `General.cron_expr` 保存成功后调用 `ReloadSchedulerCrons`，
+从设置与数据库重新注册运行 job，旧规则立即移除，结束后动作的 job 保留。`POST /api/scheduler/cron` 同时保存全局规则并重注册，重启后继续使用保存值。
+空规则取消对应运行 job；保存前使用 `cron.ParseStandard` 校验非空规则。
 桌面入口注册前有 `time.Sleep(3 * time.Second)`，给前端就绪留时间；无头入口直接注册。结束后动作先接线，再启动 cron 和启动即运行；退出时停止 cron。
 
 ## 全部启动：StartAll
@@ -116,6 +119,7 @@ type Scheduler struct {
 成功后写 `priority_migrated: true`，后续启动跳过；全新安装没有旧任务，只写迁移标记。发布版本仍由 CI 决定，开发版本 `0.0.0-dev` 也用同一迁移逻辑。
 
 迁移先把最终值保存在 `instances/.priority-migration`，检查所有目标文件可写并在各自目录暂存完整配置和设置，再原子替换配置、提交数据库事务，最后原子替换设置文件并删除记录。暂存失败时所有优先级保持原值；配置与设置文件不可写时也在修改优先级之前停止。
+暂存文件在写入内容前设置为原文件权限，迁移后的实例配置和设置权限保持原值；新设置文件以 `0600` 创建。
 中断后重启重放相同最终值，避免二次反转；读取、格式校验或写入失败时停止启动，修复文件或权限后重启继续。
 
 ### 手动重置队列

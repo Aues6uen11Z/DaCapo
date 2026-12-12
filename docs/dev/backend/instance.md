@@ -58,6 +58,8 @@ type TaskManager struct {
    - 手动停止（`ErrManualStop`）-> 直接返回，不改状态（停止状态由 stopOne 的手动分支处理）。
 5. 队列清空后置 `pending`。
 
+任务 stdout/stderr 按行读取、广播并写入实例日志；EOF 同时返回的非空末段也会处理，命令最后一行无需换行。输出读取完成后再调用 `cmd.Wait()`，避免快速退出时管道提前关闭。
+
 ## 停止：两条路径
 
 - **手动停止**：`UpdateSchedulerState("stop", name)` -> `stopOne(name, nil)`（err 为 nil）。

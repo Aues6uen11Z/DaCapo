@@ -36,6 +36,9 @@ type SchedulerService struct {
 	runningChangeMu      sync.RWMutex
 	runningChangeHandler func(bool)
 	shortcutActionMu     sync.Mutex
+	cronMu               sync.Mutex
+	cron                 *cron.Cron
+	cronEntries          []cron.EntryID
 }
 
 // Toggle uses the same manual-run behaviour as the scheduler controls.
@@ -163,6 +166,18 @@ func (s *SchedulerService) broadcastReset(names []string) {
 // AddSchedulerCrons registers the cron jobs that start scheduled rounds on c.
 // A round that cannot start is skipped until its job fires again.
 func (s *SchedulerService) AddSchedulerCrons(c *cron.Cron, instances []model.InstanceInfo, cronExpr string) {
+	s.cronMu.Lock()
+	defer s.cronMu.Unlock()
+	s.addSchedulerCrons(c, instances, cronExpr)
+}
+
+func (s *SchedulerService) addSchedulerCrons(c *cron.Cron, instances []model.InstanceInfo, cronExpr string) {
+	for _, id := range s.cronEntries {
+		s.cron.Remove(id)
+	}
+	s.cron = c
+	s.cronEntries = nil
+	model.GetScheduler().CronExpr = cronExpr
 	for _, instance := range instances {
 		if !instance.Ready || instance.CronExpr == "" {
 			continue
@@ -180,6 +195,7 @@ func (s *SchedulerService) AddSchedulerCrons(c *cron.Cron, instances []model.Ins
 			utils.Logger.Errorf("[%s]: Failed to add cron job: %v", instance.Name, err)
 			continue
 		}
+		s.cronEntries = append(s.cronEntries, entryID)
 		entry := c.Entry(entryID)
 		nextRun := entry.Schedule.Next(time.Now()).Format("2006-01-02 15:04:05")
 		utils.Logger.Infof("[%s]: Cron job added: %s, next run at %s", instance.Name, instance.CronExpr, nextRun)
@@ -187,7 +203,6 @@ func (s *SchedulerService) AddSchedulerCrons(c *cron.Cron, instances []model.Ins
 
 	if cronExpr != "" {
 		scheduler := model.GetScheduler()
-		scheduler.CronExpr = cronExpr
 		run := &ScheduledRun{}
 		entryID, err := c.AddFunc(cronExpr, func() {
 			names, err := readyInstanceNames()
@@ -205,11 +220,31 @@ func (s *SchedulerService) AddSchedulerCrons(c *cron.Cron, instances []model.Ins
 		if err != nil {
 			utils.Logger.Errorf("Scheduler failed to add cron job: %v", err)
 		} else {
+			s.cronEntries = append(s.cronEntries, entryID)
 			entry := c.Entry(entryID)
 			nextRun := entry.Schedule.Next(time.Now()).Format("2006-01-02 15:04:05")
 			utils.Logger.Infof("Scheduler cron job added: %s, next run at %s", cronExpr, nextRun)
 		}
 	}
+}
+
+// ReloadSchedulerCrons replaces run jobs on the active timer, leaving auto actions intact.
+func (s *SchedulerService) ReloadSchedulerCrons() error {
+	s.cronMu.Lock()
+	defer s.cronMu.Unlock()
+	if s.cron == nil {
+		return nil
+	}
+	settings, err := model.LoadSettings()
+	if err != nil {
+		return err
+	}
+	var instances []model.InstanceInfo
+	if err := model.GetAllInstances(&instances); err != nil {
+		return err
+	}
+	s.addSchedulerCrons(s.cron, instances, settings.SchedulerCron)
+	return nil
 }
 
 // readyInstanceNames lists the instances a scheduled round covers right now.
@@ -264,9 +299,11 @@ func (s *SchedulerService) GetTaskQueue(instanceName string) {
 }
 
 // SetSchedulerCron sets the scheduler cron expression
-func (s *SchedulerService) SetSchedulerCron(cronExpr string) {
-	scheduler := model.GetScheduler()
-	scheduler.CronExpr = cronExpr
+func (s *SchedulerService) SetSchedulerCron(cronExpr string) error {
+	if err := model.UpdateSettings(&model.ReqUpdateSettings{SchedulerCron: &cronExpr}); err != nil {
+		return err
+	}
+	return s.ReloadSchedulerCrons()
 }
 
 // stopOne stops the instance-level task manager
@@ -367,9 +404,9 @@ func (s *SchedulerService) runCommand(ctx context.Context, tm *model.TaskManager
 		s.processOutput(stderrPipe, tm.InstanceName, true, &stderrBuf)
 	}()
 
-	// Wait for command to complete
-	err = cmd.Wait()
+	// Drain output before Wait closes the pipes.
 	wg.Wait()
+	err = cmd.Wait()
 	manualStop := tm.CommandFinished()
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -417,7 +454,7 @@ func (s *SchedulerService) processOutput(pipe io.ReadCloser, instanceName string
 	reader := bufio.NewReader(pipe)
 	for {
 		line, err := reader.ReadBytes('\n')
-		if err != nil {
+		if err != nil && (err != io.EOF || len(line) == 0) {
 			if err != io.EOF {
 				utils.Logger.Errorf("[%s]: Error reading output: %v", instanceName, err)
 			}

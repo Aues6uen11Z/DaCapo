@@ -57,6 +57,13 @@ func UpdateSettings(c *gin.Context) {
 		utils.Logger.Error("Failed to save settings:", err)
 		return
 	}
+	if req.SchedulerCron != nil {
+		if err := Services.SchedulerService().ReloadSchedulerCrons(); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reload scheduler cron"})
+			utils.Logger.Error("Failed to reload scheduler cron:", err)
+			return
+		}
+	}
 
 	if req.SchedulerShortcut != nil || req.StopForegroundShortcut != nil {
 		service.ReloadGlobalShortcuts()

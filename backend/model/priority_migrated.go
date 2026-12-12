@@ -129,18 +129,36 @@ func migratePriority() error {
 	files[settingsFilePath] = settingsData
 	// Stage every write before changing live data; read-only files must fail here.
 	for path, data := range files {
+		mode := os.FileMode(0600)
 		file, err := os.OpenFile(path, os.O_WRONLY, 0)
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		if err == nil {
+			info, statErr := file.Stat()
 			if err := file.Close(); err != nil {
 				return err
 			}
+			if statErr != nil {
+				return statErr
+			}
+			mode = info.Mode().Perm()
 		}
 		defer os.Remove(path + ".priority-migration.tmp")
-		if err := os.WriteFile(path+".priority-migration.tmp", data, 0644); err != nil {
+		staged, err := os.OpenFile(path+".priority-migration.tmp", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+		if err != nil {
 			return err
+		}
+		if err := staged.Chmod(mode); err != nil {
+			staged.Close()
+			return err
+		}
+		_, writeErr := staged.Write(data)
+		if err := staged.Close(); err != nil {
+			return err
+		}
+		if writeErr != nil {
+			return writeErr
 		}
 	}
 	for path := range migration.Configs {

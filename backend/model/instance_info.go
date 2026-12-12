@@ -333,6 +333,30 @@ func (i *InstanceInfo) UpdateTask(taskName, fieldName string, value any) error {
 	return nil
 }
 
+// SyncTasks keeps existing task settings and removes tasks absent from the template.
+func (i *InstanceInfo) SyncTasks(tpl *TemplateConf) error {
+	var names []string
+	for menu := tpl.OM.Oldest(); menu != nil; menu = menu.Next() {
+		if menu.Key == "Project" {
+			continue
+		}
+		for task := menu.Value.Oldest(); task != nil; task = task.Next() {
+			names = append(names, task.Key)
+			if err := i.CreateTask(task.Key, task.Value); err != nil {
+				return err
+			}
+		}
+	}
+	query := db.Unscoped().Where("instance_id = ?", i.ID)
+	if len(names) > 0 {
+		query = query.Where("name NOT IN ?", names)
+	}
+	if err := query.Delete(&TaskInfo{}).Error; err != nil {
+		return err
+	}
+	return i.GetByName(i.Name)
+}
+
 // GetTaskQueue returns two slices: active tasks sorted by priority, and inactive tasks
 func (i *InstanceInfo) GetTaskQueue() (waiting []string, stopped []string) {
 	waiting = make([]string, 0, len(i.Tasks))

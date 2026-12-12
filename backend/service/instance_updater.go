@@ -128,13 +128,19 @@ func (s *InstanceUpdaterService) UpdateRepo(instanceName string) (model.RspUpdat
 	}
 	if tplFile.ModTime().After(istInfo.LayoutLastUpdate) {
 		utils.Logger.Infof("[%s]: Template file changed, updating layout and instance config", instanceName)
-		istInfo.UpdateField("layout_last_update", time.Now())
-
 		if err = s.syncIstConf(instanceName, tplInfo.Path); err != nil {
 			s.schedulerService.UpdateInstanceStatus(instanceName, model.StatusFailed)
 			return model.RspUpdateRepo{
 				Code:    model.StatusFile.Code,
 				Message: model.StatusFile.Message,
+				Detail:  err.Error(),
+			}, err
+		}
+		if err = istInfo.UpdateField("layout_last_update", time.Now()); err != nil {
+			s.schedulerService.UpdateInstanceStatus(instanceName, model.StatusFailed)
+			return model.RspUpdateRepo{
+				Code:    model.StatusDatabase.Code,
+				Message: model.StatusDatabase.Message,
 				Detail:  err.Error(),
 			}, err
 		}
@@ -295,6 +301,17 @@ func (s *InstanceUpdaterService) syncIstConf(istName, tplPath string) (err error
 	if err = istConf.Update(tplConf); err != nil {
 		return
 	}
+	var istInfo model.InstanceInfo
+	if err = istInfo.GetByName(istName); err != nil {
+		return
+	}
+	if err = istInfo.SyncTasks(tplConf); err != nil {
+		return
+	}
+	waiting, stopped := istInfo.GetTaskQueue()
+	s.schedulerService.UpdateTaskQueue(map[string]model.TaskQueue{
+		istName: {Waiting: waiting, Stopped: stopped},
+	})
 
 	return nil
 }

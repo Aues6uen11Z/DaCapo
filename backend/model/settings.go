@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/robfig/cron/v3"
 	"gopkg.in/yaml.v3"
 )
 
@@ -188,7 +189,7 @@ func saveSettingsToFile(path string, settings *AppSettings) error {
 	}
 
 	// Write to file
-	return os.WriteFile(path, data, 0644)
+	return os.WriteFile(path, data, 0600)
 }
 
 // UpdateSettings updates specific fields in the settings
@@ -206,6 +207,11 @@ func UpdateSettings(updates *ReqUpdateSettings) error {
 		settings.RunOnStartup = *updates.RunOnStartup
 	}
 	if updates.SchedulerCron != nil {
+		if *updates.SchedulerCron != "" {
+			if _, err := cron.ParseStandard(*updates.SchedulerCron); err != nil {
+				return err
+			}
+		}
 		settings.SchedulerCron = *updates.SchedulerCron
 	}
 	if updates.SchedulerShortcut != nil {

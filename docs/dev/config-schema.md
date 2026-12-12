@@ -61,7 +61,7 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 | `Project` | Menu | 布局构建时跳过（`instance.go` GetLayout） |
 | `General` | Menu | 内置菜单，项由 `InstanceInfo` 字段承载 |
 | `Update` | Menu | 内置菜单，项由 `InstanceInfo` 字段承载 |
-| `_Base` | Group | 每任务内置分组（active/priority/command），由 DB `TaskInfo` 注入；模板里的 `_Base` 被忽略 |
+| `_Base` | Group | 每任务内置分组（active/priority/command），创建时取模板默认值，布局由 DB `TaskInfo` 注入 |
 | `_help` | Item | 帮助文本项，存值时跳过 |
 
 ## 内置项
@@ -82,7 +82,7 @@ Menu(菜单)   例如 General / Update / 自定义菜单
 1. 模板解析为 `TemplateConf`（`TemplateConf.Load`，按扩展名选 yaml/json）。
 2. 创建实例：`InstanceConf.Create` 从模板生成 `instances/<name>.json`，item 取模板默认值（跳过 `_Base`/`_help`）。
 3. 用户在前端改自定义值 -> `InstanceConf.SetValue` 写回 json（仓库内 `config_path` 经符号链接读到该文件，供脚本读取）；`_Base` 内置项经 `InstanceService.UpdateInstance` 写入数据库。
-4. 模板变更（更新流程）：`InstanceConf.Update(tpl)` 合并——**保留已有值**，新字段用模板默认。
+4. 模板变更（更新流程）：`InstanceConf.Update(tpl)` 保留已有值，新字段用模板默认；`InstanceInfo.SyncTasks(tpl)` 同步数据库任务集合，保留现有任务配置、补建新任务、删除已移除任务，然后重建实例队列。
 
 > 符号链接：仓库内 `config_path` -> `instances/<name>.json`，让脚本直接读自己仓库里的配置文件。
 > 更新流程会先 `RemoveLink` 再 `CheckLink` 重建（见 [updater.md](./backend/updater.md)）。

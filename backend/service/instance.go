@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/ncruces/go-sqlite3"
+	"github.com/robfig/cron/v3"
 	orderedmap "github.com/wk8/go-ordered-map/v2"
 )
 
@@ -243,6 +244,17 @@ func (s *InstanceService) loadTranslation(instanceName, lang string) (any, strin
 
 // UpdateInstance updates instance configuration
 func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, groupName, itemName string, value any) (any, error) {
+	if taskName == "General" && itemName == "cron_expr" {
+		expr, ok := value.(string)
+		if !ok {
+			return nil, errors.New("定时规则必须是字符串")
+		}
+		if expr != "" {
+			if _, err := cron.ParseStandard(expr); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if groupName == "_Base" && itemName == "instance_timeout" {
 		if _, err := model.ParseInstanceTimeout(value); err != nil {
 			return nil, err
@@ -266,6 +278,9 @@ func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, group
 
 	if err := s.updateInstanceInfo(instanceName, taskName, itemName, value); err != nil {
 		return nil, err
+	}
+	if taskName == "General" && itemName == "cron_expr" {
+		return nil, GetServiceManager().SchedulerService().ReloadSchedulerCrons()
 	}
 
 	if taskName == "General" && itemName == "language" {

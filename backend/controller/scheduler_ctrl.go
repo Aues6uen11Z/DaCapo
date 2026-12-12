@@ -124,7 +124,11 @@ func SetSchedulerCron(c *gin.Context) {
 		return
 	}
 
-	Services.SchedulerService().SetSchedulerCron(req.CronExpr)
+	if err := Services.SchedulerService().SetSchedulerCron(req.CronExpr); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		utils.Logger.Error("Failed to set scheduler cron:", err)
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,

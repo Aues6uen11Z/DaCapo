@@ -1,6 +1,6 @@
 # 实例更新流程
 
-> 相关文件：`backend/service/instance_updater.go`、`backend/controller/instance_updater_ctrl.go`、`backend/service/instance.go`、`backend/utils/tools.go`（`GitClone`/`GitPull`/`runGitCommand`/`GetUVExecutable`/`GetVenvPython`）、`backend/utils/symlink.go`、`backend/model/template_conf.go`、`backend/model/instance_conf.go`
+> 相关文件：`backend/service/instance_updater.go`、`backend/controller/instance_updater_ctrl.go`、`backend/service/instance.go`、`backend/utils/tools.go`（`GitClone`/`GitPull`/`runGitCommand`/`GetUVExecutable`/`GetVenvPython`）、`backend/utils/symlink.go`、`backend/model/template_conf.go`、`backend/model/instance_conf.go`、`backend/model/instance_info.go`
 
 入口：`GET /api/updater/:instance_name` -> `controller.UpdateRepo` ->
 `InstanceUpdaterService.UpdateRepo(name)`。返回 `RspUpdateRepo{Code, Message, Detail, IsUpdated}`。
@@ -66,8 +66,9 @@ SSH、含凭据或查询参数的地址不走镜像。镜像请求清空凭据�
 取 `TemplateInfo`，定位 `template.{yml,yaml,json}`，`os.Stat` 取 mtime：
 
 - 若 `tplFile.ModTime().After(LayoutLastUpdate)`：模板变了。
-  `UpdateField("layout_last_update", now)`，`syncIstConf`（重载实例配置 + 模板，
-  `InstanceConf.Update(tpl)` 合并：保留已有值、新字段用模板默认），
+  `syncIstConf` 重载实例配置与模板，`InstanceConf.Update(tpl)` 合并：保留已有值、新字段用模板默认。
+  `InstanceInfo.SyncTasks(tpl)` 保留现有任务的启用状态、优先级和命令，补建新任务，永久删除模板已移除的任务记录（跳过 `Project`），再从数据库重建并广播该实例队列。
+  同步成功后才写入 `layout_last_update`，失败时下次更新可以重试；
   置 `StatusPending`，返回 `IsUpdated=true`。
 - 否则无变化，置 `StatusPending`，返回成功。
 
