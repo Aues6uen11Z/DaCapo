@@ -1,6 +1,6 @@
 # DaCapo MCP
 
-> 相关文件：`backend/controller/mcp.go`、`backend/router/router.go`、`backend/service/instance.go`、`backend/service/settings.go`、`main.go`、`backend/server.go`、`frontend/src/components/settings/OtherPanes.tsx`、`frontend/src/lib/i18n.ts`、`go.mod`
+> 相关文件：`backend/controller/mcp.go`、`backend/model/request.go`、`backend/router/router.go`、`backend/service/instance.go`、`backend/service/settings.go`、`main.go`、`backend/server.go`、`frontend/src/components/settings/OtherPanes.tsx`、`frontend/src/lib/i18n.ts`、`go.mod`
 
 AI agent 通过内置 MCP 操作 DaCapo。服务器名称为 `dacapo`，地址为 `http://127.0.0.1:48596/mcp`，传输方式为 Streamable HTTP，使用官方 `github.com/modelcontextprotocol/go-sdk v1.9.1`。
 
@@ -31,6 +31,8 @@ AI agent 通过内置 MCP 操作 DaCapo。服务器名称为 `dacapo`，地址�
 | `update_instance_repo` | `InstanceUpdaterService.UpdateRepo` |
 
 工具参数使用现有请求模型，SDK 生成并校验 JSON Schema，随后复用 Gin 的 binding 校验。可选请求字段使用 `omitempty`，保持 HTTP 解码语义；业务失败作为 MCP tool error 返回。
+
+`update_instance.value` 保持任意 JSON 类型；字段描述让 SDK 输出对象形式的 schema，避免空 schema 被序列化为 `true` 后，官方 TypeScript SDK 的工具列表解析失败。
 
 ## 设置页连接
 

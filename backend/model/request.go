@@ -29,7 +29,7 @@ type ReqUpdateInstance struct {
 	Task  string `json:"task" binding:"required"`
 	Group string `json:"group" binding:"required"`
 	Item  string `json:"item" binding:"required"`
-	Value any    `json:"value" binding:"required"`
+	Value any    `json:"value" binding:"required" jsonschema:"configuration value of any JSON type"`
 }
 
 // ReqUpdateQueue represents a request to update the homepage task queue
