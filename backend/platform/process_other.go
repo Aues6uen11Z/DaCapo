@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 func ConfigureGitCommand(*exec.Cmd) {}
@@ -31,9 +32,16 @@ func (p *TaskProcess) Close(terminate bool) error {
 	if !terminate {
 		return nil
 	}
-	err := syscall.Kill(-p.pid, syscall.SIGKILL)
-	if errors.Is(err, syscall.ESRCH) {
-		return nil
+	// Retry while the group exists, with a bound for unreaped zombies.
+	for i := 0; i < 10; i++ {
+		err := syscall.Kill(-p.pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
-	return err
+	return nil
 }
