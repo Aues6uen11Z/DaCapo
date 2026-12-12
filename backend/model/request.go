@@ -18,7 +18,7 @@ type ReqFromRemote struct {
 	InstanceName    string `json:"instance_name" binding:"required"`
 	TemplateName    string `json:"template_name" binding:"required"`
 	URL             string `json:"url" binding:"required"`
-	Branch          string `json:"branch"`
+	Branch          string `json:"branch,omitempty"`
 	LocalPath       string `json:"local_path" binding:"required"`
 	TemplateRelPath string `json:"template_rel_path" binding:"required"`
 }
@@ -54,18 +54,18 @@ type ReqUpdateOrder struct {
 
 // Settings related requests
 type ReqUpdateSettings struct {
-	Language               string  `json:"language"`
-	RunOnStartup           *bool   `json:"runOnStartup"`
-	SchedulerCron          *string `json:"schedulerCron"`
-	SchedulerShortcut      *string `json:"schedulerShortcut"`
-	StopForegroundShortcut *string `json:"stopForegroundShortcut"`
-	AutoActionTrigger      *string `json:"autoActionTrigger"`
-	AutoActionCron         *string `json:"autoActionCron"`
-	AutoActionType         *string `json:"autoActionType"`
-	MaxBgConcurrent        *int    `json:"maxBgConcurrent"`
-	ServerChanSendKey      *string `json:"serverChanSendKey"`
-	ListenRemote           *bool   `json:"listenRemote"`
-	AccessToken            *string `json:"accessToken"`
-	AutoStart              *bool   `json:"autoStart"`
-	CloseAction            *string `json:"closeAction"`
+	Language               string  `json:"language,omitempty"`
+	RunOnStartup           *bool   `json:"runOnStartup,omitempty"`
+	SchedulerCron          *string `json:"schedulerCron,omitempty"`
+	SchedulerShortcut      *string `json:"schedulerShortcut,omitempty"`
+	StopForegroundShortcut *string `json:"stopForegroundShortcut,omitempty"`
+	AutoActionTrigger      *string `json:"autoActionTrigger,omitempty"`
+	AutoActionCron         *string `json:"autoActionCron,omitempty"`
+	AutoActionType         *string `json:"autoActionType,omitempty"`
+	MaxBgConcurrent        *int    `json:"maxBgConcurrent,omitempty"`
+	ServerChanSendKey      *string `json:"serverChanSendKey,omitempty"`
+	ListenRemote           *bool   `json:"listenRemote,omitempty"`
+	AccessToken            *string `json:"accessToken,omitempty"`
+	AutoStart              *bool   `json:"autoStart,omitempty"`
+	CloseAction            *string `json:"closeAction,omitempty"`
 }

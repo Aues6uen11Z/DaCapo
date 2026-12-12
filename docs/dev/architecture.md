@@ -12,6 +12,7 @@
 | 数据库 | SQLite，经 `gormlite` + GORM |
 | 定时任务 | `robfig/cron/v3` |
 | WebSocket | `gorilla/websocket` |
+| MCP | 官方 `modelcontextprotocol/go-sdk v1.9.1`，Streamable HTTP |
 | 自更新 | `fynelabs/selfupdate` |
 | 前端 | React 19 + TypeScript + Vite + Tailwind CSS |
 | 状态管理 | Zustand |
@@ -86,7 +87,7 @@ controller 通过 `controller.Services`（即该单例）或直接 `service.GetS
 
 ## 路由总览
 
-所有业务路由挂在 `/api` 下（`backend/router/router.go`）：
+HTTP 业务路由挂在 `/api` 下；AI agent 连接同一端口的 `/mcp`，复用同一个访问令牌校验和业务服务（见 [mcp.md](./mcp.md)）。桌面和无头入口均在 `SetupRouter` 注册。
 
 | 分组 | 示例 | 说明 |
 | --- | --- | --- |
@@ -97,7 +98,8 @@ controller 通过 `controller.Services`（即该单例）或直接 `service.GetS
 | `/api/settings` | `GET`、`PATCH` | 全局设置 |
 | `/api/app/check-update` | `POST` | 应用自更新检查 |
 | `/api/ws` | `GET`（升级） | WebSocket 入口 |
-| `/api/openapi.json` | `GET` | OpenAPI 契约（放在鉴权组外，便于 agent 运行时自省） |
+| `/api/openapi.json` | `GET` | OpenAPI 契约（放在鉴权组外，用于接口排查） |
+| `/mcp` | Streamable HTTP | MCP 工具入口 |
 
 ## WebSocket 实时通信
 

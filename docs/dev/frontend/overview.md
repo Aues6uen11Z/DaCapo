@@ -69,7 +69,8 @@ bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
   `App.ResolveClose`；Esc、点击遮罩或右上角关闭按钮只关闭弹窗，不保存。
 - `settings/SettingsWindow.tsx`：带搜索的设置窗口；`InstancesPane`/`CreatePane` 管理与创建实例，运行 / 更新中禁用删除入口及确认按钮，
   `SchedulerPane` 计划与动作（含开机自启、两个全局快捷键），`NotificationPane` Server 酱推送，
-  `GeneralPane` 语言、外观、监听范围 / 访问令牌与日志目录，`AboutPane` 版本与更新检查。
+  `GeneralPane` 语言、外观、连接 AI agent、监听范围 / 访问令牌与日志目录，`AboutPane` 版本与更新检查。
+  「连接 AI agent」复制中英文 MCP 连接提示词；高级详情用原生 `details` 显示 `dacapo` 和 `http://127.0.0.1:48596/mcp`。提示词只提示需要令牌，不包含令牌值，见 [mcp.md](../mcp.md)。
   两个快捷键输入框录制 `F1..F12` 或 `Ctrl / Alt / Super` 加字母、数字（可带 `Shift`，Super 对应 Cmd / Win）；保留实例切换键，`Backspace / Delete` 清除，`Tab` 移动焦点，`Esc` 退出录制。通过现有 `saveSettings` 保存 `schedulerShortcut` / `stopForegroundShortcut`，桌面立即重新注册，重开应用仍生效。录制期间经 `App.SetShortcutRecording` 暂停原绑定，输入框或窗口失焦、离开页面恢复；`shortcutErrors` 显示注册失败，浏览器模式显示只保存设置。
 
 ## 视觉、主题与 i18n

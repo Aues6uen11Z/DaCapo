@@ -22,6 +22,14 @@ npm run dev
 
 两个入口复用 `service.StartScheduler` 注册实例与全局 cron、结束后动作和启动即运行；Wails 仍等待前端三秒，无头入口直接启动。`close_app` 在无头入口请求正常停机，`SIGINT` / `SIGTERM` 停止 cron 与任务、关闭 HTTP、文件监听、日志和数据库。独立入口的系统开机自启仍沿用 Linux 的空实现。
 
+两个入口也通过 `router.SetupRouter()` 注册 `http://127.0.0.1:48596/mcp`。用支持 Streamable HTTP 的真实 MCP 客户端直接连接该地址；设置页「通用 → 连接 AI agent」可复制连接提示词。MCP 复用现有令牌校验，非空 `access_token` 需要 `Authorization: Bearer`；修改令牌后重启后端。工具和日志路径见 [mcp.md](./mcp.md)。
+
+没有 `wails3` 时，构建前端后可交叉编译桌面入口：
+
+```bash
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -tags production,purego -buildvcs=false -trimpath -ldflags='-w -s -H windowsgui' -o build/bin/DaCapo.exe .
+```
+
 普通浏览器无法选取后端机器的原生路径，目录/文件按钮改用输入后端绝对路径；日志目录按钮提供路径供复制。版本显示 `0.0.0-dev`，外部链接用浏览器打开。窗口关闭、最小化和最大化不调用原生绑定，macOS 红绿灯坐标返回空值；Windows 关闭询问只由 Wails 事件触发。
 
 Linux 桌面构建另需 GTK4 与 WebKitGTK 6.0；无头验证不能替代 Windows 10 的关闭窗口、掉帧和 Windows x64 产物实机验证。`AutoClose` 与任务命令的启动、取消、清理均已通过锁同步。

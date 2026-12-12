@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowUpRight, BookOpen, CircleAlert, CircleCheck, CircleHelp, Download, Eye, EyeOff, FolderOpen, KeyRound,
+  ArrowUpRight, BookOpen, CircleAlert, CircleCheck, CircleHelp, Copy, Download, Eye, EyeOff, FolderOpen, KeyRound,
   RefreshCw, Scale, Sparkles,
 } from "lucide-react";
 import { useApp, useT, type Theme } from "@/store/app";
@@ -201,6 +201,13 @@ export function GeneralPane() {
     if (v && !token.trim()) { toast("error", t("settings.accessTokenRequired")); return; }
     save({ listenRemote: v });
   };
+  const copyAgentPrompt = async () => {
+    const prompt = [t("settings.agentPrompt"), t(token ? "settings.agentPromptToken" : "settings.agentPromptLocal")].join("\n\n");
+    try {
+      await navigator.clipboard.writeText(prompt);
+      toast("success", t("home.copied"));
+    } catch { toast("error", t("home.copyFailed")); }
+  };
   return (
     <div>
       <PaneTitle title={t("settings.general")} desc={t("settings.generalDesc")} />
@@ -231,6 +238,18 @@ export function GeneralPane() {
           </SRow>
         </Group>
       )}
+      <Group title={t("settings.connectAgent")}>
+        <SRow label={t("settings.connectAgent")} desc={t("settings.connectAgentDesc")} stack>
+          <Button size="sm" icon={<Copy size={14} />} onClick={copyAgentPrompt}>{t("settings.copyAgentPrompt")}</Button>
+        </SRow>
+        <details className="border-t border-line px-3.5 py-2.5">
+          <summary className="focus-ring cursor-pointer rounded text-[12px] font-medium text-fg-2">{t("settings.agentAdvanced")}</summary>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[12px]">
+            <dt className="text-fg-3">{t("settings.agentServer")}</dt><dd className="select-text font-mono">dacapo</dd>
+            <dt className="text-fg-3">{t("settings.agentAddress")}</dt><dd className="select-text break-all font-mono">http://127.0.0.1:48596/mcp</dd>
+          </dl>
+        </details>
+      </Group>
       <Group title={t("settings.network")} footer={listenRemote ? t("settings.accessTokenHelp") : undefined}>
         <SRow label={t("settings.listenRange")} desc={t("settings.listenRangeDesc")} stack>
           <Segmented label={t("settings.listenRange")} value={listenRemote ? "lan" : "local"} onChange={(v) => setListenRemote(v === "lan")} options={[

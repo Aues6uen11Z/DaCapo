@@ -81,14 +81,16 @@ func SetupRouter() *gin.Engine {
 		AllowOrigins:     []string{"http://wails.localhost", "http://wails.localhost:34115", "http://localhost:33204", "http://127.0.0.1:33204"},
 		AllowOriginFunc:  func(origin string) bool { return origin == "wails://localhost" },
 		AllowMethods:     []string{"GET", "POST", "DELETE", "PATCH", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Upgrade", "Connection", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Upgrade", "Connection", "Authorization", "Mcp-Session-Id", "Mcp-Protocol-Version", "Last-Event-ID"},
+		ExposeHeaders:    []string{"Content-Length", "Mcp-Session-Id", "Mcp-Protocol-Version"},
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}))
 	// r.Use(requestLogger())
 
 	settings, _ := model.LoadSettings()
+	r.Any("/mcp", authMiddleware(settings.AccessToken), gin.WrapH(controller.NewMCPHandler()))
+
 	api := r.Group("/api")
 	api.Use(authMiddleware(settings.AccessToken))
 	{
@@ -129,8 +131,7 @@ func SetupRouter() *gin.Engine {
 		api.PATCH("/settings", controller.UpdateSettings)
 	}
 
-	// Expose the OpenAPI contract without auth so AI agents can discover the API
-	// from a running instance.
+	// Expose the HTTP contract without auth for API inspection.
 	r.GET("/api/openapi.json", controller.GetOpenAPI)
 
 	return r

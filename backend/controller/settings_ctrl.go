@@ -5,37 +5,18 @@ import (
 	"dacapo/backend/service"
 	"dacapo/backend/utils"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
 
 // GetSettings retrieves application settings
 func GetSettings(c *gin.Context) {
-	settings, err := model.LoadSettings()
+	response, err := service.GetSettings()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to load settings",
-		})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load settings"})
 		utils.Logger.Error("Failed to load settings:", err)
 		return
-	}
-
-	response := model.RspSettings{
-		Language:               settings.Language,
-		RunOnStartup:           settings.RunOnStartup,
-		SchedulerCron:          settings.SchedulerCron,
-		SchedulerShortcut:      settings.SchedulerShortcut,
-		StopForegroundShortcut: settings.StopForegroundShortcut,
-		ShortcutErrors:         service.GlobalShortcutErrors(),
-		AutoActionTrigger:      settings.AutoActionTrigger,
-		AutoActionCron:         settings.AutoActionCron,
-		AutoActionType:         settings.AutoActionType,
-		MaxBgConcurrent:        settings.MaxBgConcurrent,
-		ServerChanSendKey:      settings.ServerChanSendKey,
-		ListenRemote:           settings.ListenRemote,
-		AccessToken:            settings.AccessToken,
-		AutoStart:              settings.AutoStart,
-		CloseAction:            settings.CloseAction,
 	}
 
 	c.JSON(http.StatusOK, response)
@@ -50,32 +31,11 @@ func UpdateSettings(c *gin.Context) {
 		return
 	}
 
-	if err := model.UpdateSettings(&req); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to save settings",
-		})
-		utils.Logger.Error("Failed to save settings:", err)
+	if err := service.UpdateSettings(&req); err != nil {
+		message, _, _ := strings.Cut(err.Error(), ":")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": message})
+		utils.Logger.Error(err)
 		return
-	}
-	if req.SchedulerCron != nil {
-		if err := Services.SchedulerService().ReloadSchedulerCrons(); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reload scheduler cron"})
-			utils.Logger.Error("Failed to reload scheduler cron:", err)
-			return
-		}
-	}
-
-	if req.SchedulerShortcut != nil || req.StopForegroundShortcut != nil {
-		service.ReloadGlobalShortcuts()
-	}
-
-	// Reload notification service if SendKey was updated
-	if req.ServerChanSendKey != nil {
-		sm := service.GetServiceManager()
-		if err := sm.ReloadNotificationService(); err != nil {
-			utils.Logger.Warn("Failed to reload notification service:", err)
-			// Don't fail the request, just log the warning
-		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

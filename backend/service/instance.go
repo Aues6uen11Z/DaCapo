@@ -18,6 +18,39 @@ import (
 
 type InstanceService struct{}
 
+// UpdateConfig applies built-in settings and template configuration through the same path.
+func (s *InstanceService) UpdateConfig(instanceName string, req model.ReqUpdateInstance) (any, model.Status, error) {
+	if req.Group != "_Base" {
+		conf := model.NewIstConf()
+		if err := conf.Load(instanceName); err != nil {
+			return nil, model.StatusFile, err
+		}
+		err := conf.SetValue(req.Menu, req.Task, req.Group, req.Item, req.Value)
+		if err != nil {
+			return nil, model.StatusFile, err
+		}
+		return nil, model.StatusSuccess, nil
+	}
+	if req.Task == "General" && req.Item == "config_path" {
+		info, err := model.GetInstanceByName(instanceName)
+		if err != nil {
+			return nil, model.StatusDatabase, err
+		}
+		path, ok := req.Value.(string)
+		if !ok {
+			return nil, model.StatusFile, errors.New("config_path must be a string")
+		}
+		if err := utils.CreateLink(filepath.Join("instances", instanceName+".json"), path, info.ConfigPath); err != nil {
+			return nil, model.StatusFile, err
+		}
+	}
+	translation, err := s.UpdateInstance(instanceName, req.Menu, req.Task, req.Group, req.Item, req.Value)
+	if err != nil {
+		return nil, model.StatusDatabase, err
+	}
+	return translation, model.StatusSuccess, nil
+}
+
 // CreateFromLocal creates instance from local template
 func (s *InstanceService) CreateFromLocal(req model.ReqFromLocal) (model.Status, error) {
 	// 1. Read the template file content
@@ -244,6 +277,11 @@ func (s *InstanceService) loadTranslation(instanceName, lang string) (any, strin
 
 // UpdateInstance updates instance configuration
 func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, groupName, itemName string, value any) (any, error) {
+	if taskName == "General" && itemName == "language" {
+		if _, ok := value.(string); !ok {
+			return nil, errors.New("language must be a string")
+		}
+	}
 	if taskName == "General" && itemName == "cron_expr" {
 		expr, ok := value.(string)
 		if !ok {

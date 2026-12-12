@@ -991,7 +991,18 @@ func TestAddSchedulerCrons(t *testing.T) {
 		svc.AddSchedulerCrons(c, scheduledInstances(t), cronExpr)
 		c.Start()
 		var once sync.Once
-		stop := func() { once.Do(func() { <-c.Stop().Done() }) }
+		stop := func() {
+			once.Do(func() {
+				<-c.Stop().Done()
+				// Global rounds finish after their cron callback returns.
+				svc.roundMu.Lock()
+				done := svc.roundDone
+				svc.roundMu.Unlock()
+				if done != nil {
+					<-done
+				}
+			})
+		}
 		t.Cleanup(stop)
 		return stop
 	}

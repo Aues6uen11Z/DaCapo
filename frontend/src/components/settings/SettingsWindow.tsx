@@ -11,7 +11,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode; keywords: string[] }[] =
   { id: "instance", icon: <Boxes size={16} strokeWidth={1.65} />, keywords: ["createNew", "templates", "selectAll"] },
   { id: "scheduler", icon: <CalendarClock size={16} strokeWidth={1.65} />, keywords: ["schedulerShortcut", "stopForegroundShortcut", "runOnStartup", "autoStart", "maxConcurrent", "autoAction"] },
   { id: "notification", icon: <Bell size={16} strokeWidth={1.65} />, keywords: ["serverChan", "serverChanPlaceholder"] },
-  { id: "general", icon: <SlidersHorizontal size={16} strokeWidth={1.65} />, keywords: ["appearance", "language", "motion", "light", "dark", "closeWindow", "log", "network", "listenRange", "accessToken"] },
+  { id: "general", icon: <SlidersHorizontal size={16} strokeWidth={1.65} />, keywords: ["appearance", "language", "motion", "light", "dark", "closeWindow", "log", "network", "listenRange", "accessToken", "connectAgent", "copyAgentPrompt", "agentAdvanced", "agentPrompt"] },
   { id: "about", icon: <Info size={16} strokeWidth={1.65} />, keywords: ["version", "checkUpdates", "license"] },
 ];
 

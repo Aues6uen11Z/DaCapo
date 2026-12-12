@@ -21,6 +21,7 @@
 | `template.yaml` / `instance.json` 字段结构 | [config-schema.md](./config-schema.md) |
 | 前端结构、stores/services、与后端通信 | [frontend/overview.md](./frontend/overview.md) |
 | HTTP API：curl 速查、鉴权、WS 事件、OpenAPI 契约来源 | [api.md](./api.md) |
+| AI agent 连接、MCP 工具与设置页提示词 | [mcp.md](./mcp.md) |
 
 ## 文档清单
 
@@ -36,6 +37,7 @@ docs/dev/
   frontend/
     overview.md          目录结构、HTTP/WS/Wails 三通道、Zustand store、页面组件
   api.md                 HTTP API：curl 示例、鉴权、WebSocket 事件、自省契约
+  mcp.md                 MCP 工具、共享鉴权、连接提示词与日志路径
 ```
 
 ## 约定
