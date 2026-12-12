@@ -27,20 +27,12 @@ func (s *InstanceUpdaterService) UpdateRepo(instanceName string) (model.RspUpdat
 	}
 
 	scheduler := model.GetScheduler()
-	tm := scheduler.GetTaskManager(instanceName)
-
-	// Check if instance is running
-	if tm != nil && tm.Status == model.StatusRunning {
-		errMsg := "cannot update - instance is running"
-		utils.Logger.Warnf("[%s]: %s", instanceName, errMsg)
-		return model.RspUpdateRepo{
-			Code:    model.StatusBusy.Code,
-			Message: model.StatusBusy.Message,
-			Detail:  errMsg,
-		}, errors.New(errMsg)
+	if err := scheduler.BeginUpdate(instanceName); err != nil {
+		utils.Logger.Warnf("[%s]: %v", instanceName, err)
+		return model.RspUpdateRepo{Code: model.StatusBusy.Code, Message: model.StatusBusy.Message, Detail: err.Error()}, err
 	}
-
-	s.schedulerService.UpdateInstanceStatus(instanceName, model.StatusUpdating)
+	tm := scheduler.GetTaskManager(instanceName)
+	s.wsService.BroadcastState(instanceName, model.StatusUpdating)
 
 	// Pull latest code
 	if err := utils.RemoveLink(istInfo.ConfigPath); err != nil {

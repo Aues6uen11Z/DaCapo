@@ -39,6 +39,8 @@ type SchedulerService struct {
 	cronMu               sync.Mutex
 	cron                 *cron.Cron
 	cronEntries          []cron.EntryID
+	roundMu              sync.Mutex // Serializes global start, stop and completion.
+	roundDone            chan struct{}
 }
 
 // Toggle uses the same manual-run behaviour as the scheduler controls.
@@ -46,11 +48,11 @@ func (s *SchedulerService) Toggle() {
 	s.shortcutActionMu.Lock()
 	defer s.shortcutActionMu.Unlock()
 	scheduler := model.GetScheduler()
-	scheduler.SetAutoClose(false)
 	if scheduler.Running() {
+		scheduler.SetAutoClose(false)
 		s.StopAll()
 	} else {
-		s.StartAll()
+		s.startAll(nil, true)
 	}
 }
 
@@ -272,13 +274,11 @@ func (s *SchedulerService) UpdateInstanceStatus(instanceName, status string) {
 }
 
 // UpdateSchedulerState updates the scheduler state
-func (s *SchedulerService) UpdateSchedulerState(actionType, instanceName string) {
+func (s *SchedulerService) UpdateSchedulerState(actionType, instanceName string) error {
 	if actionType == "start" {
 		if instanceName == "" {
 			// Manual start - disable auto close to prevent unexpected shutdown/hibernate
-			scheduler := model.GetScheduler()
-			scheduler.SetAutoClose(false)
-			go s.StartAll()
+			return s.startAll(nil, true)
 		} else {
 			go s.StartOne(instanceName)
 		}
@@ -291,6 +291,7 @@ func (s *SchedulerService) UpdateSchedulerState(actionType, instanceName string)
 			s.stopOne(instanceName, nil)
 		}
 	}
+	return nil
 }
 
 // GetTaskQueue broadcasts task queue for an instance
@@ -308,31 +309,19 @@ func (s *SchedulerService) SetSchedulerCron(cronExpr string) error {
 
 // stopOne stops the instance-level task manager
 func (s *SchedulerService) stopOne(instanceName string, err error) {
-	scheduler := model.GetScheduler()
-	tm := scheduler.GetTaskManager(instanceName)
-
+	if !model.GetScheduler().StopTask(instanceName, err) {
+		return
+	}
 	if err == nil {
-		// User manually stopped, cancel task execution
-		scheduler.CancelTask(instanceName)
 		utils.Logger.Infof("[%s]: stopped manually", instanceName)
-		if tm != nil {
-			tm.LastError = ""
-		}
 	} else {
 		utils.Logger.Errorf("[%s]: task execution failed: %v", instanceName, err)
-		// Store the error message in TaskManager
-		if tm != nil {
-			tm.LastError = err.Error()
-		}
 	}
-
 	status := model.StatusPending
 	if err != nil {
 		status = model.StatusFailed
 	}
-
-	s.UpdateInstanceStatus(instanceName, status)
-	scheduler.TaskManagers[instanceName].RemoveRun()
+	s.wsService.BroadcastState(instanceName, status)
 	s.wsService.BroadcastQueue(instanceName)
 	if err != nil {
 		s.wsService.BroadcastLog(instanceName, err.Error())
@@ -505,8 +494,9 @@ func (s *SchedulerService) validateTaskManager(instanceName string, allowFailed 
 	}
 
 	// Check failed state based on context
-	if !allowFailed && tm.Status == model.StatusFailed {
-		errMsg := tm.LastError
+	status, lastError := scheduler.TaskState(instanceName)
+	if !allowFailed && status == model.StatusFailed {
+		errMsg := lastError
 		if errMsg == "" {
 			errMsg = "Instance in failed state"
 		}
@@ -524,19 +514,19 @@ func (s *SchedulerService) validateTaskManager(instanceName string, allowFailed 
 // StartOne runs tasks for a single instance. It keeps the queue as it is, so
 // it is the entry of the run button, the tray and the API.
 func (s *SchedulerService) StartOne(instanceName string) {
-	s.startOne(instanceName, nil)
+	s.startOne(instanceName, nil, nil)
 }
 
 // StartOneReserved runs the round that follows the reservation of a scheduled
 // run. The reservation is dropped when the round does not begin.
 func (s *SchedulerService) StartOneReserved(reservation *model.Reservation, instanceName string) {
-	s.startOne(instanceName, reservation)
+	s.startOne(instanceName, reservation, nil)
 	model.GetScheduler().ReleaseReservation(reservation)
 }
 
 // startOne runs tasks for a single instance and returns result. reservation is
 // the reservation of a scheduled round or nil for a manual start.
-func (s *SchedulerService) startOne(instanceName string, reservation *model.Reservation) model.InstanceResult {
+func (s *SchedulerService) startOne(instanceName string, reservation *model.Reservation, round *model.Round) model.InstanceResult {
 	// Allow manual restart of failed instances
 	tm, errResult := s.validateTaskManager(instanceName, true)
 	if errResult != nil {
@@ -556,7 +546,7 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 
 	// The round begins here or not at all: the instance is reserved for a
 	// scheduled round, or it is running or updating.
-	if err := model.GetScheduler().BeginRound(instanceName, reservation); err != nil {
+	if err := model.GetScheduler().BeginRound(instanceName, reservation, round); err != nil {
 		utils.Logger.Warnf("[%s]: not started: %v", instanceName, err)
 		return model.InstanceResult{
 			Name:     instanceName,
@@ -579,11 +569,18 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 	s.wsService.BroadcastState(instanceName, model.StatusRunning)
 	s.wsService.BroadcastQueue(instanceName)
 
-	for len(tm.Queue.Waiting) > 0 {
+	for {
+		queue := tm.GetTaskQueue()
+		if len(queue.Waiting) == 0 {
+			break
+		}
 		if ctx.Err() != nil {
-			return failWithError(fmt.Errorf("instance timed out after %d minutes", timeout), tm.Queue.Running)
+			return failWithError(fmt.Errorf("instance timed out after %d minutes", timeout), queue.Running)
 		}
 		taskName := tm.SwitchRun()
+		if taskName == "" {
+			break
+		}
 		s.wsService.BroadcastQueue(instanceName)
 
 		var istInfo model.InstanceInfo
@@ -628,7 +625,7 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 		utils.Logger.Infof("[%s]: task %s finished", instanceName, taskName)
 	}
 
-	tm.SwitchRun() // Clean up the last task
+	tm.RemoveRun() // Clean up the last task
 	// The round ran to its end: the queue with the finished tasks stays until
 	// the next round starts.
 	model.GetScheduler().RoundFinished(instanceName)
@@ -644,24 +641,39 @@ func (s *SchedulerService) startOne(instanceName string, reservation *model.Rese
 }
 
 // StartAll starts tasks for all instances. It keeps the queues as they are.
-func (s *SchedulerService) StartAll() {
-	s.startAll(nil)
+func (s *SchedulerService) StartAll() error {
+	return s.startAll(nil, false)
 }
 
 // StartAllReserved runs the round of all instances that follows the
 // reservation of a scheduled run. The reservation lasts until the round ends.
 func (s *SchedulerService) StartAllReserved(reservation *model.Reservation) {
-	s.startAll(reservation)
+	s.startAll(reservation, false)
 }
 
 // startAll starts tasks for all instances. reservation is the reservation of a
 // scheduled round or nil for a manual start.
-func (s *SchedulerService) startAll(reservation *model.Reservation) {
+func (s *SchedulerService) startAll(reservation *model.Reservation, manual bool) error {
+	s.roundMu.Lock()
+	defer s.roundMu.Unlock()
 	scheduler := model.GetScheduler()
-	if err := scheduler.StartRound(reservation); err != nil {
-		utils.Logger.Warnf("Scheduler not started: %v", err)
-		return
+	// A stopped round must finish process cleanup before a new round begins.
+	if !scheduler.Running() && s.roundDone != nil {
+		previous := s.roundDone
+		s.roundMu.Unlock()
+		<-previous
+		s.roundMu.Lock()
 	}
+	round, err := scheduler.StartRound(reservation)
+	if err != nil {
+		utils.Logger.Warnf("Scheduler not started: %v", err)
+		return err
+	}
+	if manual {
+		scheduler.SetAutoClose(false)
+	}
+	done := make(chan struct{})
+	s.roundDone = done
 	s.runningChanged(true)
 	s.wsService.BroadcastState("", model.StatusRunning)
 	utils.Logger.Info("Scheduler started")
@@ -672,9 +684,11 @@ func (s *SchedulerService) startAll(reservation *model.Reservation) {
 	var instances []model.InstanceInfo
 	if err := model.GetAllInstances(&instances); err != nil {
 		utils.Logger.Error("Failed to get all instances:", err)
-		s.setRunning(false)
+		scheduler.FinishRound(round)
+		s.runningChanged(false)
 		s.wsService.BroadcastState("", model.StatusPending)
-		return
+		close(done)
+		return err
 	}
 
 	// Divide instances into foreground and background categories
@@ -687,7 +701,8 @@ func (s *SchedulerService) startAll(reservation *model.Reservation) {
 		tm := scheduler.GetTaskManager(ist.Name)
 		// A failed instance is skipped by a manual round. A scheduled round is
 		// a new round and tries its enabled tasks again.
-		if tm == nil || (tm.Status == model.StatusFailed && reservation == nil) {
+		status, _ := scheduler.TaskState(ist.Name)
+		if tm == nil || (status == model.StatusFailed && reservation == nil) {
 			utils.Logger.Infof("Skip failed/missing instance: %s", ist.Name)
 			continue
 		}
@@ -709,7 +724,7 @@ func (s *SchedulerService) startAll(reservation *model.Reservation) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s.runBackgroundTasks(backgroundTasks, resultChan, reservation)
+			s.runBackgroundTasks(backgroundTasks, resultChan, reservation, round)
 		}()
 	}
 
@@ -718,7 +733,7 @@ func (s *SchedulerService) startAll(reservation *model.Reservation) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s.runForegroundTasks(foregroundTasks, resultChan, reservation)
+			s.runForegroundTasks(foregroundTasks, resultChan, reservation, round)
 		}()
 	}
 
@@ -733,6 +748,17 @@ func (s *SchedulerService) startAll(reservation *model.Reservation) {
 			results = append(results, result)
 		}
 
+		s.roundMu.Lock()
+		defer s.roundMu.Unlock()
+		defer close(done)
+		if !scheduler.FinishRound(round) {
+			// Preserve the stopped-round event only while the scheduler is still idle.
+			if !scheduler.Running() {
+				s.wsService.BroadcastState("", model.StatusPending)
+			}
+			return
+		}
+
 		// Build notification result
 		schedulerResult := s.buildSchedulerResult(results)
 
@@ -742,17 +768,18 @@ func (s *SchedulerService) startAll(reservation *model.Reservation) {
 		}
 
 		utils.Logger.Info("All tasks completed, stopping scheduler")
-		s.setRunning(false)
+		s.runningChanged(false)
 		scheduler.TriggerCloseFunc()
 		s.wsService.BroadcastState("", model.StatusPending)
 	}()
+	return nil
 }
 
 // runWithCheck waits for instance updates to complete before execution and returns result
-func (s *SchedulerService) runWithCheck(istName string, reservation *model.Reservation) model.InstanceResult {
+func (s *SchedulerService) runWithCheck(istName string, reservation *model.Reservation, round *model.Round) model.InstanceResult {
 	scheduler := model.GetScheduler()
 	for {
-		if !scheduler.IsRunning {
+		if !scheduler.RoundRunning(round) {
 			return model.InstanceResult{
 				Name:     istName,
 				TaskName: "",
@@ -763,23 +790,27 @@ func (s *SchedulerService) runWithCheck(istName string, reservation *model.Reser
 
 		// A failed instance is not run again by a manual round. A scheduled
 		// round is a new round: it prepares the queue, which clears the failure.
-		tm, errResult := s.validateTaskManager(istName, reservation != nil)
+		_, errResult := s.validateTaskManager(istName, reservation != nil)
 		if errResult != nil {
 			utils.Logger.Warnf("Skip instance %s: %s", istName, errResult.Error)
 			return *errResult
 		}
 
-		if tm.Status == model.StatusUpdating {
-			time.Sleep(UpdateCheckInterval)
+		status, _ := scheduler.TaskState(istName)
+		if status == model.StatusUpdating {
+			select {
+			case <-round.Done():
+			case <-time.After(UpdateCheckInterval):
+			}
 			continue
 		}
 
-		return s.startOne(istName, reservation)
+		return s.startOne(istName, reservation, round)
 	}
 }
 
 // runBackgroundTasks executes background tasks concurrently with limit
-func (s *SchedulerService) runBackgroundTasks(tasks []string, resultChan chan<- model.InstanceResult, reservation *model.Reservation) {
+func (s *SchedulerService) runBackgroundTasks(tasks []string, resultChan chan<- model.InstanceResult, reservation *model.Reservation, round *model.Round) {
 	utils.Logger.Info("Starting background tasks")
 	var wg sync.WaitGroup
 
@@ -806,7 +837,7 @@ func (s *SchedulerService) runBackgroundTasks(tasks []string, resultChan chan<- 
 	}
 
 	for _, istName := range tasks {
-		if !model.GetScheduler().IsRunning {
+		if !model.GetScheduler().RoundRunning(round) {
 			return
 		}
 
@@ -819,7 +850,7 @@ func (s *SchedulerService) runBackgroundTasks(tasks []string, resultChan chan<- 
 				defer func() { <-semaphore }()
 			}
 
-			result := s.runWithCheck(name, reservation)
+			result := s.runWithCheck(name, reservation, round)
 			resultChan <- result
 		}(istName)
 	}
@@ -829,7 +860,7 @@ func (s *SchedulerService) runBackgroundTasks(tasks []string, resultChan chan<- 
 }
 
 // runForegroundTasks executes foreground tasks sequentially
-func (s *SchedulerService) runForegroundTasks(tasks []string, resultChan chan<- model.InstanceResult, reservation *model.Reservation) {
+func (s *SchedulerService) runForegroundTasks(tasks []string, resultChan chan<- model.InstanceResult, reservation *model.Reservation, round *model.Round) {
 	utils.Logger.Info("Starting foreground tasks")
 	scheduler := model.GetScheduler()
 
@@ -838,23 +869,24 @@ func (s *SchedulerService) runForegroundTasks(tasks []string, resultChan chan<- 
 		remainingTasks := make([]string, 0, len(tasks))
 
 		for _, istName := range tasks {
-			if !scheduler.IsRunning {
+			if !scheduler.RoundRunning(round) {
 				return
 			}
 
 			// A failed instance is not run again by a manual round, see runWithCheck.
-			tm, errResult := s.validateTaskManager(istName, reservation != nil)
+			_, errResult := s.validateTaskManager(istName, reservation != nil)
 			if errResult != nil {
 				utils.Logger.Warnf("Skip instance %s: %s", istName, errResult.Error)
 				resultChan <- *errResult
 				continue
 			}
 
-			if tm.Status == model.StatusUpdating {
+			status, _ := scheduler.TaskState(istName)
+			if status == model.StatusUpdating {
 				remainingTasks = append(remainingTasks, istName)
 			} else {
 				allUpdating = false
-				result := s.startOne(istName, reservation)
+				result := s.startOne(istName, reservation, round)
 				resultChan <- result
 			}
 		}
@@ -862,7 +894,10 @@ func (s *SchedulerService) runForegroundTasks(tasks []string, resultChan chan<- 
 		tasks = remainingTasks
 		if allUpdating && len(tasks) > 0 {
 			utils.Logger.Debug("All remaining foreground tasks are updating, waiting...")
-			time.Sleep(UpdateCheckInterval)
+			select {
+			case <-round.Done():
+			case <-time.After(UpdateCheckInterval):
+			}
 		}
 	}
 
@@ -871,17 +906,20 @@ func (s *SchedulerService) runForegroundTasks(tasks []string, resultChan chan<- 
 
 // StopAll stops the scheduler and all tasks
 func (s *SchedulerService) StopAll() {
+	s.roundMu.Lock()
 	utils.Logger.Info("Stopping all running instances...")
 	scheduler := model.GetScheduler()
 
 	// Stop the scheduler
 	s.setRunning(false)
+	done := s.roundDone
 	s.wsService.BroadcastState("", model.StatusPending)
 
 	// Get all instances
 	var instances []model.InstanceInfo
 	if err := model.GetAllInstances(&instances); err != nil {
 		utils.Logger.Error("Failed to get all instances:", err)
+		s.roundMu.Unlock()
 		return
 	}
 	// Stop all running instances
@@ -892,6 +930,10 @@ func (s *SchedulerService) StopAll() {
 	}
 
 	scheduler.TriggerCloseFunc()
+	s.roundMu.Unlock()
+	if done != nil {
+		<-done
+	}
 }
 
 // buildSchedulerResult builds the final scheduler result from instance results

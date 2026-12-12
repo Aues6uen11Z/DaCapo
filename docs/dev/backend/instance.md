@@ -1,6 +1,6 @@
 # 实例生命周期
 
-> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/service/instance.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/service/instance.go`、`backend/controller/instance_ctrl.go`、`frontend/src/components/settings/InstancesPane.tsx`
 
 ## 状态机
 
@@ -41,6 +41,8 @@ type TaskManager struct {
 }
 ```
 
+`TaskManager.queueMu` 保护队列切换、移除、读取快照及用户调整；`Scheduler.mu` 保护实例状态、启动和删除。
+
 `Scheduler`（单例，`model.GetScheduler()`）还有 `IsRunning`、`CronExpr`、`AutoClose`、`CloseFunc`。
 `SyncWithDatabase()` 会让 `TaskManagers` 与数据库中的实例保持一致（新增/移除）。
 
@@ -49,8 +51,8 @@ type TaskManager struct {
 `SchedulerService.StartOne(name)` -> `startOne(name)`（`scheduler.go`）：
 
 1. `validateTaskManager(name, allowFailed=true)` - 失败实例也允许重启。
-2. 若 `Status == updating` 直接返回，不启动。
-3. 清空 `LastError`，置 `running`，广播状态与队列。
+2. `Scheduler.BeginRound` 在实例锁内检查运行 / 更新 / 预约状态、准备队列并置 `running`，全局调度还校验轮次归属。
+3. 清空 `LastError`，广播状态与队列。
 4. 循环 `tm.SwitchRun()` 从 `Waiting` 取下一个任务：
    - 任务命令若以 `py ` 开头，替换为虚拟环境的 python（`utils.GetVenvPython`）。
    - `runCommand(ctx, tm, cmd, workDir)` 执行，stdout/stderr 流式处理后广播为 `log`。
@@ -79,3 +81,7 @@ type TaskManager struct {
 
 调度级编排（前后台分组、并发限流、结束后动作）见 [scheduler.md](./scheduler.md)。
 单实例执行机制（上文 StartOne/stopOne）本文已覆盖，二者不重复。
+
+## 删除实例
+
+`InstanceService.DeleteInstance` 委托 `Scheduler.DeleteInstance`，在与 `BeginRound`、`BeginUpdate` 相同的 `s.mu` 内检查并删除数据库记录、配置及任务管理器。运行 / 更新中的实例返回 `StatusBusy`（1007）和实际状态，删除前后的间隙无法插入启动。设置页 `InstancesPane` 同时禁用删除按钮和已打开确认框里的确认按钮；停止后可以正常删除。`stopOne` 通过 `Scheduler.StopTask` 原子更新状态和队列，实例已移除时直接结束，避免空指针。

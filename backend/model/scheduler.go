@@ -60,13 +60,16 @@ type TaskManager struct {
 	// queue first. It is cleared when the user edits the queue, so an
 	// arrangement made after a round runs as it is. It lives in memory only.
 	RoundDone bool
+	queueMu   sync.Mutex // Protects every queue read and write.
 	cmdMu     sync.Mutex // Protects command start, cancellation and cleanup.
 	process   *platform.TaskProcess
 }
 
 // SwitchRun switches to the next task in the queue and returns its name
 func (tm *TaskManager) SwitchRun() string {
-	tm.RemoveRun()
+	tm.queueMu.Lock()
+	defer tm.queueMu.Unlock()
+	tm.removeRun()
 
 	if len(tm.Queue.Waiting) == 0 {
 		return ""
@@ -80,10 +83,24 @@ func (tm *TaskManager) SwitchRun() string {
 
 // RemoveRun moves the currently running task to the stopped list
 func (tm *TaskManager) RemoveRun() {
+	tm.queueMu.Lock()
+	defer tm.queueMu.Unlock()
+	tm.removeRun()
+}
+
+// removeRun is called with queueMu held.
+func (tm *TaskManager) removeRun() {
 	if tm.Queue.Running != "" {
 		tm.Queue.Stopped = append(tm.Queue.Stopped, tm.Queue.Running)
 		tm.Queue.Running = ""
 	}
+}
+
+// GetTaskQueue returns an independent snapshot while holding the queue lock.
+func (tm *TaskManager) GetTaskQueue() TaskQueue {
+	tm.queueMu.Lock()
+	defer tm.queueMu.Unlock()
+	return TaskQueue{Running: tm.Queue.Running, Waiting: append([]string{}, tm.Queue.Waiting...), Stopped: append([]string{}, tm.Queue.Stopped...)}
 }
 
 // Cancel terminates the current task execution
@@ -149,6 +166,13 @@ type Reservation struct {
 	names map[string]bool
 }
 
+// Round identifies one global run and wakes its workers when it ends.
+type Round struct {
+	done chan struct{}
+}
+
+func (r *Round) Done() <-chan struct{} { return r.done }
+
 // Scheduler manages task execution across multiple instances
 type Scheduler struct {
 	TaskManagers map[string]*TaskManager
@@ -156,8 +180,9 @@ type Scheduler struct {
 	CronExpr     string
 	AutoClose    bool
 	CloseFunc    func()
-	mu           sync.Mutex // Protects scheduler state and task queues.
+	mu           sync.Mutex // Protects scheduler state and instance lifecycle.
 	pending      *Reservation
+	round        *Round
 }
 
 var scheduler *Scheduler
@@ -196,9 +221,35 @@ func (s *Scheduler) CanAutoClose() bool {
 // Stop halts the scheduler
 func (s *Scheduler) Stop() {
 	s.mu.Lock()
+	s.stop()
+	s.mu.Unlock()
+}
+
+// stop is called with s.mu held.
+func (s *Scheduler) stop() {
 	s.IsRunning = false
 	s.pending = nil
-	s.mu.Unlock()
+	if s.round != nil {
+		close(s.round.done)
+		s.round = nil
+	}
+}
+
+// FinishRound changes global state only for the round that is still current.
+func (s *Scheduler) FinishRound(r *Round) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.round != r {
+		return false
+	}
+	s.stop()
+	return true
+}
+
+func (s *Scheduler) RoundRunning(r *Round) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.IsRunning && s.round == r
 }
 
 // Start activates the scheduler
@@ -219,15 +270,22 @@ func (s *Scheduler) Running() bool {
 // StartRound marks the scheduler as running for a round of all instances. A
 // manual round (r is nil) is refused while a scheduled round is reserved and
 // has not begun yet, so it cannot take over the instances of that round.
-func (s *Scheduler) StartRound(r *Reservation) error {
+func (s *Scheduler) StartRound(r *Reservation) (*Round, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if s.IsRunning {
+		return nil, fmt.Errorf("%w: scheduler is already running", ErrQueueBusy)
+	}
 	if r == nil && s.pending != nil {
-		return fmt.Errorf("%w: a scheduled round is about to start", ErrQueueBusy)
+		return nil, fmt.Errorf("%w: a scheduled round is about to start", ErrQueueBusy)
+	}
+	if r != nil && s.pending != r {
+		return nil, fmt.Errorf("%w: the reservation of the scheduled round has ended", ErrQueueBusy)
 	}
 	s.IsRunning = true
-	return nil
+	s.round = &Round{done: make(chan struct{})}
+	return s.round, nil
 }
 
 // SyncWithDatabase synchronizes scheduler state with the database
@@ -295,11 +353,18 @@ func (s *Scheduler) GetTaskQueue(istName string) (TaskQueue, bool) {
 	if !ok {
 		return TaskQueue{}, false
 	}
-	return TaskQueue{
-		Running: tm.Queue.Running,
-		Waiting: append([]string{}, tm.Queue.Waiting...),
-		Stopped: append([]string{}, tm.Queue.Stopped...),
-	}, true
+	return tm.GetTaskQueue(), true
+}
+
+// GetTaskStates returns an instance-state snapshot for WebSocket connections.
+func (s *Scheduler) GetTaskStates() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	states := make(map[string]string, len(s.TaskManagers))
+	for name, tm := range s.TaskManagers {
+		states[name] = tm.Status
+	}
+	return states
 }
 
 // GetTaskQueues returns a snapshot of all task queues
@@ -309,11 +374,7 @@ func (s *Scheduler) GetTaskQueues() map[string]TaskQueue {
 
 	result := make(map[string]TaskQueue, len(s.TaskManagers))
 	for name, tm := range s.TaskManagers {
-		result[name] = TaskQueue{
-			Running: tm.Queue.Running,
-			Waiting: append([]string{}, tm.Queue.Waiting...),
-			Stopped: append([]string{}, tm.Queue.Stopped...),
-		}
+		result[name] = tm.GetTaskQueue()
 	}
 	return result
 }
@@ -388,10 +449,13 @@ func (s *Scheduler) Reserve(names []string) (*Reservation, error) {
 // runs as it is, so a manual start continues an interrupted round or runs the
 // arrangement the user made. The queue is rebuilt in the same step that marks
 // the instance as running, so nothing can change it in between.
-func (s *Scheduler) BeginRound(istName string, r *Reservation) error {
+func (s *Scheduler) BeginRound(istName string, r *Reservation, round *Round) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if round != nil && s.round != round {
+		return fmt.Errorf("%w: scheduler round has ended", ErrQueueBusy)
+	}
 	if r == nil && s.reserved(istName) {
 		return fmt.Errorf("%w: %s is reserved for a scheduled round", ErrQueueBusy, istName)
 	}
@@ -467,7 +531,9 @@ func (s *Scheduler) resetQueues(names []string) error {
 		queues = append(queues, queue)
 	}
 	for i, tm := range managers {
+		tm.queueMu.Lock()
 		tm.Queue = queues[i]
+		tm.queueMu.Unlock()
 		tm.LastError = ""
 		tm.Status = StatusPending
 		tm.RoundDone = false
@@ -483,7 +549,9 @@ func (s *Scheduler) rebuildQueue(tm *TaskManager) error {
 	if err != nil {
 		return err
 	}
+	tm.queueMu.Lock()
 	tm.Queue = queue
+	tm.queueMu.Unlock()
 	tm.RoundDone = false
 	return nil
 }
@@ -507,11 +575,13 @@ func (s *Scheduler) UpdateQueue(queues map[string]TaskQueue) {
 	// utils.Logger.Debugf("Updating queues: %+v", queues)
 	for istName, queue := range queues {
 		if tm, ok := s.TaskManagers[istName]; ok {
+			tm.queueMu.Lock()
 			tm.Queue = TaskQueue{
 				Running: queue.Running,
 				Waiting: append([]string{}, queue.Waiting...),
 				Stopped: append([]string{}, queue.Stopped...),
 			}
+			tm.queueMu.Unlock()
 			// The queue is the user's arrangement from now on.
 			tm.RoundDone = false
 		}
@@ -556,4 +626,65 @@ func (s *Scheduler) CancelTask(istName string) {
 	if tm, ok := s.TaskManagers[istName]; ok {
 		tm.Cancel()
 	}
+}
+
+// DeleteInstance shares the instance-start lock through validation and deletion.
+func (s *Scheduler) DeleteInstance(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if tm := s.TaskManagers[name]; tm != nil && (tm.Status == StatusRunning || tm.Status == StatusUpdating) {
+		return fmt.Errorf("cannot delete instance %s while it is %s: %w", name, tm.Status, ErrQueueBusy)
+	}
+	if err := DeleteIstInfoByName(name); err != nil {
+		return err
+	}
+	if err := DeleteIstConfByName(name); err != nil {
+		return err
+	}
+	delete(s.TaskManagers, name)
+	return nil
+}
+
+// BeginUpdate validates and marks an update under the instance-start lock.
+func (s *Scheduler) BeginUpdate(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tm := s.TaskManagers[name]
+	if tm == nil {
+		return fmt.Errorf("instance not found: %s", name)
+	}
+	if tm.Status == StatusRunning || tm.Status == StatusUpdating || s.reserved(name) {
+		return fmt.Errorf("cannot update - instance is busy: %w", ErrQueueBusy)
+	}
+	tm.Status = StatusUpdating
+	return nil
+}
+
+func (s *Scheduler) TaskState(name string) (string, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if tm := s.TaskManagers[name]; tm != nil {
+		return tm.Status, tm.LastError
+	}
+	return "", ""
+}
+
+// StopTask changes cancellation, status and queue as one instance operation.
+func (s *Scheduler) StopTask(name string, err error) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tm := s.TaskManagers[name]
+	if tm == nil {
+		return false
+	}
+	if err == nil {
+		tm.Cancel()
+		tm.LastError = ""
+		tm.Status = StatusPending
+	} else {
+		tm.LastError = err.Error()
+		tm.Status = StatusFailed
+	}
+	tm.RemoveRun()
+	return true
 }

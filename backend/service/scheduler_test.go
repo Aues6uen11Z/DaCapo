@@ -261,7 +261,7 @@ func TestSchedulerServiceResetQueues(t *testing.T) {
 		)
 
 		done := make(chan model.InstanceResult, 1)
-		go func() { done <- svc.startOne("demo", nil) }()
+		go func() { done <- svc.startOne("demo", nil, nil) }()
 		// The round has taken the first task; wait until it has recorded itself,
 		// so a stop cannot cut it short.
 		waitRuns(t, marker, 1)
@@ -294,7 +294,7 @@ func TestStartOneRounds(t *testing.T) {
 		)
 
 		// First round: active tasks run by priority, the disabled one never does.
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("first round failed: %+v", result)
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"high", "low"}) {
@@ -308,7 +308,7 @@ func TestStartOneRounds(t *testing.T) {
 		}
 
 		// The next start prepares the queue first, so the same tasks run again.
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("second round failed: %+v", result)
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"high", "low", "high", "low"}) {
@@ -343,7 +343,7 @@ func TestStartOneRounds(t *testing.T) {
 			seedTask{"a", true, 29, helperCommand(t, marker, "a", 0, 0)},
 			seedTask{"b", true, 30, helperCommand(t, marker, "b", 0, 0)},
 		)
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("first round failed: %+v", result)
 		}
 
@@ -362,13 +362,13 @@ func TestStartOneRounds(t *testing.T) {
 		svc := setupSchedulerServiceTest(t)
 		marker := t.TempDir() + "/runs.txt"
 		seedInstance(t, "demo", seedTask{"a", true, 30, helperCommand(t, marker, "a", 0, 0)})
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("first round failed: %+v", result)
 		}
 
 		// The user leaves the finished task stopped, which is an arrangement as well.
 		model.GetScheduler().UpdateQueue(map[string]model.TaskQueue{"demo": {Stopped: []string{"a"}}})
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("second round failed: %+v", result)
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"a"}) {
@@ -386,7 +386,7 @@ func TestStartOneRounds(t *testing.T) {
 
 		// The user stops the round during its first task.
 		done := make(chan model.InstanceResult, 1)
-		go func() { done <- svc.startOne("demo", nil) }()
+		go func() { done <- svc.startOne("demo", nil, nil) }()
 		waitRuns(t, marker, 1)
 		svc.stopOne("demo", nil)
 		if result := <-done; result.Error != "Manually stopped" {
@@ -395,14 +395,14 @@ func TestStartOneRounds(t *testing.T) {
 		checkQueue(t, "demo", []string{"next"}, []string{"slow"})
 
 		// The next start runs what is left of the round, it does not start over.
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("continued round failed: %+v", result)
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"slow", "next"}) {
 			t.Fatalf("runs after the manual stop = %v, want only the task that was still waiting", got)
 		}
 		// That round ran to its end, so the start after it is a new round.
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("next round failed: %+v", result)
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"slow", "next", "slow", "next"}) {
@@ -418,7 +418,7 @@ func TestStartOneRounds(t *testing.T) {
 			seedTask{"later", true, 30, helperCommand(t, marker, "later", 0, 0)},
 		)
 
-		if result := svc.startOne("demo", nil); result.Success {
+		if result := svc.startOne("demo", nil, nil); result.Success {
 			t.Fatal("the failing task was reported as a success")
 		}
 		waitForStatus(t, "demo", model.StatusFailed)
@@ -427,7 +427,7 @@ func TestStartOneRounds(t *testing.T) {
 
 		// A manual retry keeps that queue: it runs what was still waiting and
 		// leaves the failed task stopped. The reset button is the way to run it again.
-		if result := svc.startOne("demo", nil); !result.Success {
+		if result := svc.startOne("demo", nil, nil); !result.Success {
 			t.Fatalf("manual retry failed: %+v", result)
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"bad", "later"}) {
@@ -439,7 +439,7 @@ func TestStartOneRounds(t *testing.T) {
 		if err != nil {
 			t.Fatalf("reserve: %v", err)
 		}
-		if result := svc.startOne("demo", reservation); result.Success {
+		if result := svc.startOne("demo", reservation, nil); result.Success {
 			t.Fatal("the failing task was reported as a success by the scheduled round")
 		}
 		if got := runs(t, marker); !slices.Equal(got, []string{"bad", "later", "bad"}) {
@@ -564,7 +564,7 @@ func TestScheduledRunStart(t *testing.T) {
 
 		// A round from earlier is still running its first task.
 		done := make(chan model.InstanceResult, 1)
-		go func() { done <- svc.startOne("demo", nil) }()
+		go func() { done <- svc.startOne("demo", nil, nil) }()
 		waitRuns(t, marker, 1)
 
 		started := 0

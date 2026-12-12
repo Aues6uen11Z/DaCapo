@@ -1,14 +1,13 @@
 # 实例更新流程
 
-> 相关文件：`backend/service/instance_updater.go`、`backend/controller/instance_updater_ctrl.go`、`backend/service/instance.go`、`backend/utils/tools.go`（`GitClone`/`GitPull`/`runGitCommand`/`GetUVExecutable`/`GetVenvPython`）、`backend/utils/symlink.go`、`backend/model/template_conf.go`、`backend/model/instance_conf.go`、`backend/model/instance_info.go`
+> 相关文件：`backend/service/instance_updater.go`、`backend/controller/instance_updater_ctrl.go`、`backend/service/instance.go`、`backend/utils/tools.go`（`GitClone`/`GitPull`/`runGitCommand`/`GetUVExecutable`/`GetVenvPython`）、`backend/utils/symlink.go`、`backend/model/template_conf.go`、`backend/model/instance_conf.go`、`backend/model/instance_info.go`、`backend/model/scheduler.go`
 
 入口：`GET /api/updater/:instance_name` -> `controller.UpdateRepo` ->
 `InstanceUpdaterService.UpdateRepo(name)`。返回 `RspUpdateRepo{Code, Message, Detail, IsUpdated}`。
 
 ## 前置检查
 
-取实例与 `TaskManager`。若 `Status == running` 直接拒绝（`StatusBusy`，code 1007）。
-否则置 `StatusUpdating` 并广播。
+取实例后由 `Scheduler.BeginUpdate` 在与启动和删除相同的锁内检查状态，运行、更新或预约中返回 `StatusBusy`（1007）；成功时置 `StatusUpdating` 并广播。
 
 ## 1. 拉取代码
 

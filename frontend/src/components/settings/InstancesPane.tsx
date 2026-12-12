@@ -26,7 +26,7 @@ function DeleteButton({ name, onConfirm, disabled, tip }: { name: string; onConf
           <div className="mt-1 text-[12px] leading-snug text-fg-3">{t("settings.deleteConfirmDesc")}</div>
           <div className="mt-3 flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={close}>{t("settings.cancel")}</Button>
-            <Button size="sm" variant="danger" onClick={() => { close(); onConfirm(); }}>{t("settings.delete")}</Button>
+            <Button size="sm" variant="danger" disabled={disabled} onClick={() => { close(); onConfirm(); }}>{t("settings.delete")}</Button>
           </div>
         </div>
       </Popover>
@@ -70,7 +70,7 @@ export function InstancesPane({ templates, setTemplates }: { templates: string[]
                 desc={states[n] === "running" ? t("state.running") : states[n] === "failed" ? t("state.failed") : states[n] === "updating" ? t("state.updating") : ready[n] ? t("state.pending") : t("state.notReady")}
               >
                 <Switch label={`${n} · ${t("settings.ready")}`} checked={!!ready[n]} onChange={(v) => updateReady(v, n)} />
-                <DeleteButton name={n} onConfirm={() => remove(n)} />
+                <DeleteButton name={n} disabled={states[n] === "running" || states[n] === "updating"} onConfirm={() => remove(n)} />
               </SRow>
             </motion.div>
           ))}

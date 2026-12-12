@@ -296,13 +296,7 @@ func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, group
 
 // DeleteInstance deletes an instance
 func (s *InstanceService) DeleteInstance(instanceName string) error {
-	if err := model.DeleteIstInfoByName(instanceName); err != nil {
-		return err
-	}
-	if err := model.DeleteIstConfByName(instanceName); err != nil {
-		return err
-	}
-	return nil
+	return model.GetScheduler().DeleteInstance(instanceName)
 }
 
 // getLangeuageList gets available language files from i18n directory

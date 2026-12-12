@@ -65,7 +65,10 @@ func UpdateSchedulerState(c *gin.Context) {
 		return
 	}
 
-	Services.SchedulerService().UpdateSchedulerState(req.Type, req.InstanceName)
+	if err := Services.SchedulerService().UpdateSchedulerState(req.Type, req.InstanceName); err != nil {
+		c.JSON(http.StatusOK, gin.H{"code": model.StatusBusy.Code, "message": model.StatusBusy.Message, "detail": err.Error()})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    model.StatusSuccess.Code,

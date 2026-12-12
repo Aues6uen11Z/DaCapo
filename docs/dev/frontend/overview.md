@@ -1,6 +1,6 @@
 # 前端概览
 
-> 相关文件：`frontend/src/lib/backend.ts`、`frontend/src/lib/mock.ts`、`frontend/src/store/app.ts`、`frontend/src/App.tsx`、`frontend/src/components/`、`frontend/src/index.css`、`frontend/src/lib/types.ts`、`frontend/src/lib/i18n.ts`、`frontend/src/lib/shortcut.ts`、`frontend/vite.config.ts`
+> 相关文件：`frontend/src/lib/backend.ts`、`frontend/src/lib/mock.ts`、`frontend/src/store/app.ts`、`frontend/src/App.tsx`、`frontend/src/components/`、`frontend/src/index.css`、`frontend/src/lib/types.ts`、`frontend/src/lib/i18n.ts`、`frontend/src/lib/shortcut.ts`、`frontend/vite.config.ts`、`frontend/src/components/settings/InstancesPane.tsx`
 
 React 19 + TypeScript + Vite + Tailwind CSS 的单页应用，构建产物由 `vite-plugin-singlefile` 打成单个 `index.html`，内嵌进 Wails 桌面窗口。
 `ConfigView` 优先级控件接受大于等于 0 的整数，沿用 `Stepper` 的 JavaScript 安全整数边界；无效输入失焦后恢复原值，提示为「大于等于 0 的整数，越小排序越靠前」。演示后端也按数字升序排队，样例优先级已转换以保留原演示顺序。
@@ -67,7 +67,7 @@ bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
 - `TitleBar.tsx` 的关闭按钮在 Windows 上调用 `Window.Close()`，与 Alt+F4 一样进入 Go 侧的关闭钩子；
   其他平台直接 `Window.Hide()`。关闭询问弹窗由 Go 的 `close:ask` 事件打开，`resolveClose` 先保存选择再调用
   `App.ResolveClose`；Esc、点击遮罩或右上角关闭按钮只关闭弹窗，不保存。
-- `settings/SettingsWindow.tsx`：带搜索的设置窗口；`InstancesPane`/`CreatePane` 管理与创建实例，
+- `settings/SettingsWindow.tsx`：带搜索的设置窗口；`InstancesPane`/`CreatePane` 管理与创建实例，运行 / 更新中禁用删除入口及确认按钮，
   `SchedulerPane` 计划与动作（含开机自启、两个全局快捷键），`NotificationPane` Server 酱推送，
   `GeneralPane` 语言、外观、监听范围 / 访问令牌与日志目录，`AboutPane` 版本与更新检查。
   两个快捷键输入框录制 `F1..F12` 或 `Ctrl / Alt / Super` 加字母、数字（可带 `Shift`，Super 对应 Cmd / Win）；保留实例切换键，`Backspace / Delete` 清除，`Tab` 移动焦点，`Esc` 退出录制。通过现有 `saveSettings` 保存 `schedulerShortcut` / `stopForegroundShortcut`，桌面立即重新注册，重开应用仍生效。录制期间经 `App.SetShortcutRecording` 暂停原绑定，输入框或窗口失焦、离开页面恢复；`shortcutErrors` 显示注册失败，浏览器模式显示只保存设置。

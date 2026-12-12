@@ -58,11 +58,11 @@ func (s *WebSocketService) SendQueue(conn *websocket.Conn) {
 // SendState sends the scheduler state to a specific connection
 func (s *WebSocketService) SendState(conn *websocket.Conn) {
 	scheduler := model.GetScheduler()
-	for istName, tm := range scheduler.TaskManagers {
+	for istName, state := range scheduler.GetTaskStates() {
 		instanceState := model.RspSchedulerState{
 			Type:         "state",
 			InstanceName: istName,
-			State:        tm.Status,
+			State:        state,
 		}
 		if err := utils.GetWSManager().SendJSON(conn, instanceState); err != nil {
 			return
@@ -71,7 +71,7 @@ func (s *WebSocketService) SendState(conn *websocket.Conn) {
 	schedulerState := model.RspSchedulerState{
 		Type:         "state",
 		InstanceName: "",
-		State:        map[bool]string{true: "running", false: "pending"}[scheduler.IsRunning],
+		State:        map[bool]string{true: "running", false: "pending"}[scheduler.Running()],
 	}
 	utils.GetWSManager().SendJSON(conn, schedulerState)
 }

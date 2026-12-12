@@ -3,6 +3,7 @@ package controller
 import (
 	"dacapo/backend/model"
 	"dacapo/backend/utils"
+	"errors"
 	"net/http"
 	"path/filepath"
 
@@ -237,9 +238,13 @@ func DeleteInstance(c *gin.Context) {
 
 	instanceService := Services.InstanceService()
 	if err := instanceService.DeleteInstance(instanceName); err != nil {
+		status := model.StatusDatabase
+		if errors.Is(err, model.ErrQueueBusy) {
+			status = model.StatusBusy
+		}
 		c.JSON(http.StatusOK, gin.H{
-			"code":    model.StatusDatabase.Code,
-			"message": model.StatusDatabase.Message,
+			"code":    status.Code,
+			"message": status.Message,
 			"detail":  err.Error(),
 		})
 		utils.Logger.Errorf("[%s]: %v", instanceName, err)

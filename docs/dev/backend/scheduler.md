@@ -1,6 +1,6 @@
 # 调度器与定时
 
-> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/model/db.go`、`backend/model/priority_migrated.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`、`backend/platform/process_windows.go`、`backend/platform/process_other.go`
+> 相关文件：`backend/service/scheduler.go`、`backend/service/scheduler_lifecycle.go`、`backend/model/scheduler.go`、`backend/model/instance_info.go`、`backend/model/db.go`、`backend/model/priority_migrated.go`、`backend/app/app.go`（`DomReady`）、`backend/server.go`、`backend/model/settings.go`、`backend/controller/scheduler_ctrl.go`、`backend/service/shortcuts.go`、`backend/platform/process_windows.go`、`backend/platform/process_other.go`、`backend/service/websocket.go`
 
 本文讲「何时触发执行」与「结束后做什么」。单实例的执行机制（状态机、`StartOne`/`stopOne`）见
 [instance.md](./instance.md)，本文不重复，只覆盖调度编排层。
@@ -49,7 +49,7 @@ type Scheduler struct {
 
 `StartAll()`（`scheduler.go`）是调度级执行入口：
 
-1. `scheduler.StartRound(reservation)`（`IsRunning=true`），广播全局 `running`。手动入口 `StartAll()` 不带预约，
+1. `scheduler.StartRound(reservation)` 在锁内拒绝已运行的调度器并返回当前 `Round`，广播全局 `running`。手动入口 `StartAll()` 不带预约，
    有定时轮次已预约且尚未启动时整轮被拒绝，不会抢走这些实例。
 2. 取所有 `Ready` 实例，按 `Background` 字段分前台/后台两组。`failed` 的实例手动轮次跳过，定时轮次会再试（见下）。
 3. **后台组**（`Background=true`）：`runBackgroundTasks` 为每个实例起 goroutine 并发执行，
@@ -58,10 +58,12 @@ type Scheduler struct {
 4. **前台组**（`Background=false`）：`runForegroundTasks` 顺序执行；
    遇 `updating` 的实例重新排队等待。两组之间并行。
 5. 全部完成：汇总 `SchedulerResult` -> `NotificationService` 通知 ->
-   `scheduler.Stop()` -> `TriggerCloseFunc()` -> 广播全局 `pending`。
+   `scheduler.FinishRound(round)` 校验归属 -> `TriggerCloseFunc()` -> 广播全局 `pending`；已停止的旧轮次只在全局仍空闲时保留收尾的 `pending` 广播。
 
-> 手动启动（`UpdateSchedulerState("start", "")`）会显式置 `AutoClose=false`，
+> 手动启动（`UpdateSchedulerState("start", "")`）在轮次被接受后置 `AutoClose=false`，
 > 所以手动跑完不会触发关机/休眠。只有「启动即运行 / 调度器 cron」自动触发才允许结束后动作。
+
+全局启动、停止和完成回调由 `SchedulerService.roundMu` 串行处理；重复 `PATCH /api/scheduler/state` 启动返回 `StatusBusy`（1007），不新建轮次，也不改结束后动作。前后台执行器及实例开始都校验 `Round`，停止会关闭该轮次的 `Done`，立即唤醒更新等待。停止等待该轮次的执行与清理完成；快速重启先等旧轮次退出，再开始新轮次，旧回调无法修改新轮次状态、通知或触发结束后动作。手动继续的队列和定时轮次的重建规则保持不变。
 
 ## 全局快捷键
 
@@ -91,7 +93,7 @@ type Scheduler struct {
 一轮结束后队列和结果原地保留，不会立刻重置，也不会自动循环执行；下一轮开始时才按需要准备队列，
 所以应用打开后可以反复运行，不需要重启。
 
-每一轮都从 `Scheduler.BeginRound(name, reservation)`（`model/scheduler.go`）开始，它在同一步里决定并准备队列、
+每一轮都从 `Scheduler.BeginRound(name, reservation, round)`（`model/scheduler.go`）开始，它在同一步里决定并准备队列、
 把实例置为 `running`、清掉上一轮的错误，中间插不进别的启动或重置：
 
 | 启动方式 | 队列 |
@@ -136,7 +138,7 @@ type Scheduler struct {
 | 主页等待队列标题栏的重置按钮 | 当前实例 | 调用上面的接口，运行或更新中时按钮禁用 |
 
 重置成功后通过 WebSocket 推送每个被重置实例的 `state`（`pending`）和 `queue`。`BroadcastQueue` 通过
-`Scheduler.GetTaskQueue` 在 `s.mu` 内取队列快照，因为队列会在任意时刻被轮次开始或重置改写。
+`Scheduler.GetTaskQueue` 在 `s.mu` 内定位实例，再与 `SwitchRun`、`RemoveRun`、队列重建及用户调整共用 `TaskManager.queueMu` 取队列快照，因为队列会在任意时刻被轮次开始或重置改写。
 
 > 这里曾先后有过两个未发布的方案：每次定时运行之前无条件重置，以及独立的全局 / 实例「重置队列 Cron」。
 >> 两者都已移除。前者让手动安排的队列在定时运行时被覆盖；后者多出一套与运行时间分开的配置，用户要同时维护重置和运行两个时间。
@@ -160,7 +162,7 @@ type Scheduler struct {
 
 - `Scheduler.Reserve(names)` 把这些实例记为 `pending`，同一时刻只允许一个预约。调度器或任一实例正在运行 / 更新时拒绝。
   预约存在期间，手动的 `ResetQueues` 返回 `ErrQueueBusy`，队列不会被改写。
-- 每一轮都从 `Scheduler.BeginRound(name, reservation)` 开始，它准备队列、把实例置为 `running` 并清掉上一轮的错误。
+- 每一轮都从 `Scheduler.BeginRound(name, reservation, round)` 开始，它准备队列、把实例置为 `running` 并清掉上一轮的错误。
   实例被别的预约持有时，手动启动（`reservation == nil`）被拒绝；实例正在运行或更新时同样被拒绝。
   定时轮次带上自己的预约开始后，该实例的预约即被消费，全部实例开始后预约消失。
 - 实例级入口 `StartOneReserved` 在轮次没能开始时立即 `ReleaseReservation`。

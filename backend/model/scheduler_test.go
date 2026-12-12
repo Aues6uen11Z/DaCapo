@@ -206,16 +206,16 @@ func TestSchedulerReservation(t *testing.T) {
 		}
 
 		// A manual start cannot take the reserved instance, other instances stay free.
-		if err := s.BeginRound("demo", nil); !errors.Is(err, ErrQueueBusy) {
+		if err := s.BeginRound("demo", nil, nil); !errors.Is(err, ErrQueueBusy) {
 			t.Fatalf("manual start error = %v, want ErrQueueBusy", err)
 		}
-		if err := s.BeginRound("other", nil); err != nil {
+		if err := s.BeginRound("other", nil, nil); err != nil {
 			t.Fatalf("manual start of another instance: %v", err)
 		}
 		s.UpdateTaskManagerStatus("other", StatusPending)
 
 		// The scheduled round begins with its reservation, which ends with it.
-		if err := s.BeginRound("demo", reservation); err != nil {
+		if err := s.BeginRound("demo", reservation, nil); err != nil {
 			t.Fatalf("scheduled start: %v", err)
 		}
 		if status := s.GetTaskManager("demo").Status; status != StatusRunning {
@@ -237,10 +237,10 @@ func TestSchedulerReservation(t *testing.T) {
 
 		s.ReleaseReservation(reservation)
 		// The released reservation no longer starts a round, a manual start can.
-		if err := s.BeginRound("demo", reservation); !errors.Is(err, ErrQueueBusy) {
+		if err := s.BeginRound("demo", reservation, nil); !errors.Is(err, ErrQueueBusy) {
 			t.Fatalf("start with a released reservation error = %v, want ErrQueueBusy", err)
 		}
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("manual start after the release: %v", err)
 		}
 	})
@@ -256,10 +256,10 @@ func TestSchedulerReservation(t *testing.T) {
 
 		s.Start()
 		s.Stop()
-		if err := s.BeginRound("demo", reservation); !errors.Is(err, ErrQueueBusy) {
+		if err := s.BeginRound("demo", reservation, nil); !errors.Is(err, ErrQueueBusy) {
 			t.Fatalf("start after a stop error = %v, want ErrQueueBusy", err)
 		}
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("manual start after a stop: %v", err)
 		}
 	})
@@ -273,13 +273,13 @@ func TestSchedulerReservation(t *testing.T) {
 			t.Fatalf("reserve: %v", err)
 		}
 
-		if err := s.StartRound(nil); !errors.Is(err, ErrQueueBusy) {
+		if _, err := s.StartRound(nil); !errors.Is(err, ErrQueueBusy) {
 			t.Fatalf("manual round error = %v, want ErrQueueBusy", err)
 		}
 		if s.IsRunning {
 			t.Fatal("a refused manual round marked the scheduler as running")
 		}
-		if err := s.StartRound(reservation); err != nil {
+		if _, err := s.StartRound(reservation); err != nil {
 			t.Fatalf("scheduled round: %v", err)
 		}
 		if !s.IsRunning {
@@ -294,7 +294,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 		seedInstance(t, "demo", seedTask{"low", true, 30}, seedTask{"off", false, 22}, seedTask{"high", true, 26})
 		s := GetScheduler()
 
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("begin round: %v", err)
 		}
 		checkQueue(t, "demo", []string{"high", "low"}, []string{"off"})
@@ -308,7 +308,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"off", "high", "low"}}})
 		s.RoundFinished("demo")
 
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("begin round: %v", err)
 		}
 		checkQueue(t, "demo", []string{"high", "low"}, []string{"off"})
@@ -322,7 +322,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 		// The user puts one finished task back and leaves the other stopped.
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Waiting: []string{"b"}, Stopped: []string{"a"}}})
 
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("begin round: %v", err)
 		}
 		checkQueue(t, "demo", []string{"b"}, []string{"a"})
@@ -335,7 +335,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 		s.RoundFinished("demo")
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Stopped: []string{"a"}}})
 
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("begin round: %v", err)
 		}
 		checkQueue(t, "demo", nil, []string{"a"})
@@ -348,7 +348,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 		// The user stopped the round during its first task.
 		s.UpdateQueue(map[string]TaskQueue{"demo": {Waiting: []string{"next"}, Stopped: []string{"slow"}}})
 
-		if err := s.BeginRound("demo", nil); err != nil {
+		if err := s.BeginRound("demo", nil, nil); err != nil {
 			t.Fatalf("begin round: %v", err)
 		}
 		checkQueue(t, "demo", []string{"next"}, []string{"slow"})
@@ -369,7 +369,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 					t.Fatalf("reserve: %v", err)
 				}
 
-				if err := s.BeginRound("demo", reservation); err != nil {
+				if err := s.BeginRound("demo", reservation, nil); err != nil {
 					t.Fatalf("begin scheduled round: %v", err)
 				}
 				checkQueue(t, "demo", []string{"slow", "next"}, nil)
@@ -386,7 +386,7 @@ func TestSchedulerBeginRound(t *testing.T) {
 			t.Fatalf("delete instance: %v", err)
 		}
 
-		if err := s.BeginRound("demo", nil); err == nil {
+		if err := s.BeginRound("demo", nil, nil); err == nil {
 			t.Fatal("the round started although the queue could not be prepared")
 		}
 		tm := s.GetTaskManager("demo")
