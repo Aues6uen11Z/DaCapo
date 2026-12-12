@@ -5,7 +5,7 @@
 DaCapo 后端是 Gin，监听 `:48596`。HTTP 业务接口挂在 `/api` 下，返回 JSON。
 AI agent 通过内置 [MCP 服务](./mcp.md) 连接；HTTP 契约保留用于应用前端和接口排查。
 
-无头开发时，Vite 将浏览器同源 `/api`（含 WebSocket）代理到后端，开发来源允许 `localhost:33204` 与 `127.0.0.1:33204`，保留 Wails 的原有来源。
+开发来源允许 `http://localhost:9245` 与 `http://127.0.0.1:9245`（`wails3 dev` 默认端口），以及无头开发的 `http://localhost:33204` 与 `http://127.0.0.1:33204`，HTTP 与 WebSocket 共用白名单。无头开发时，Vite 将浏览器同源 `/api`（含 WebSocket）代理到后端，保留 Wails 的原有来源。
 
 ## 运行时自省
 

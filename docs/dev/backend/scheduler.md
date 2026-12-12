@@ -40,7 +40,7 @@ type Scheduler struct {
 
 前两类由 `SchedulerService.AddSchedulerCrons(c, instances, settings.SchedulerCron)`（`backend/service/scheduler.go`）注册，
 不依赖 Wails，测试里用同一个 `cron.New()` 驱动它。
-服务保存这个 timer 和运行 job 的 ID；全局设置、实例 `General.cron_expr` 保存成功后调用 `ReloadSchedulerCrons`，
+服务保存这个 timer 和运行 job 的 ID；全局设置、实例 `General.cron_expr` 或 `General.ready` 保存成功后调用 `ReloadSchedulerCrons`，
 从设置与数据库重新注册运行 job，旧规则立即移除，结束后动作的 job 保留。`POST /api/scheduler/cron` 同时保存全局规则并重注册，重启后继续使用保存值。
 空规则取消对应运行 job；保存前使用 `cron.ParseStandard` 校验非空规则。
 桌面入口注册前有 `time.Sleep(3 * time.Second)`，给前端就绪留时间；无头入口直接注册。结束后动作先接线，再启动 cron 和启动即运行；退出时停止 cron。

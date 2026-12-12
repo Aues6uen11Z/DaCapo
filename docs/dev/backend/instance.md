@@ -14,6 +14,7 @@
 | `failed` | 上次执行出错，需手动重启 |
 
 注意：`ready` 不是状态，而是 `InstanceInfo.Ready` 布尔字段（实例是否配置完成、可参与调度）。
+实例 `General.ready` 保存成功后重载定时规则：启用时注册已保存的 `cron_expr`，禁用时移除对应运行 job。
 `waiting` 也不是状态，而是 `TaskQueue.Waiting` 任务列表。
 
 状态流转：

@@ -317,7 +317,7 @@ func (s *InstanceService) UpdateInstance(instanceName, menuName, taskName, group
 	if err := s.updateInstanceInfo(instanceName, taskName, itemName, value); err != nil {
 		return nil, err
 	}
-	if taskName == "General" && itemName == "cron_expr" {
+	if taskName == "General" && (itemName == "cron_expr" || itemName == "ready") {
 		return nil, GetServiceManager().SchedulerService().ReloadSchedulerCrons()
 	}
 
