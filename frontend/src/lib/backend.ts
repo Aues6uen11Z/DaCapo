@@ -49,8 +49,10 @@ let accessToken = import.meta.env.VITE_DACAPO_ACCESS_TOKEN || "";
  */
 export const inWails = (): boolean => Boolean((window as unknown as { _wails?: { environment?: unknown } })._wails?.environment);
 
-const API = inWails() ? "http://localhost:48596/api" : "/api";
-const WS = inWails() ? "ws://localhost:48596/api/ws" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`;
+// The page origin is available before Wails injects its bridge after navigation.
+const wailsOrigin = location.protocol === "wails:" || location.hostname === "wails.localhost";
+const API = wailsOrigin ? "http://localhost:48596/api" : "/api";
+const WS = wailsOrigin ? "ws://localhost:48596/api/ws" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`;
 
 async function request(method: string, path: string, body?: unknown, query?: Record<string, string>) {
   const qs = query ? "?" + new URLSearchParams(query).toString() : "";

@@ -35,7 +35,8 @@ bindings/            wails3 生成的类型安全绑定（frontend/bindings/）
   `SelectDir`/`SelectFile`、`OpenFileExplorer`、`ResolveClose`；`@wailsio/runtime` 用于打开外部链接。
   系统托盘由 Go 侧创建。
 
-普通浏览器使用同源 `/api` 与 `/api/ws`，由 Vite 代理到 Go 后端；配置令牌时使用 `VITE_DACAPO_ACCESS_TOKEN`。
+HTTP 与 WebSocket 地址按页面来源选择：协议为 `wails:`（macOS / Linux）或主机名为 `wails.localhost`（Windows）时连接上述固定地址，避免模块加载时 Wails 尚未注入 `window._wails.environment` 导致请求发往静态资源服务。`inWails()` 继续在调用原生绑定时检查运行时桥。
+普通浏览器使用同源 `/api` 与 `/api/ws`（HTTPS 页面用 `wss:`），由 Vite 或远程访问代理转发到 Go 后端；配置令牌时使用 `VITE_DACAPO_ACCESS_TOKEN`。
 目录 / 文件按钮输入后端机器绝对路径，日志目录按钮提供可复制路径，版本显示本地开发版本；原生窗口能力只在 Wails 中调用。
 启动与鉴权说明见 [Linux 无头开发](../linux-headless.md)。
 
