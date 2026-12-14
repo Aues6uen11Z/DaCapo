@@ -79,6 +79,26 @@ func TestLoadSettingsFillsMissingNewKeys(t *testing.T) {
 	}
 }
 
+func TestSettingsPreservesServerChanMaxSendKey(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.yml")
+	wantKey := "scx-12345-AbCdEfGhIjKlMnOpQrStUvWx"
+
+	if err := saveSettingsToFile(path, &AppSettings{
+		ServerChanSendKey: wantKey,
+	}); err != nil {
+		t.Fatalf("saveSettingsToFile failed: %v", err)
+	}
+
+	loaded, err := loadSettingsFromFile(path)
+	if err != nil {
+		t.Fatalf("loadSettingsFromFile failed: %v", err)
+	}
+	if loaded.ServerChanSendKey != wantKey {
+		t.Fatalf("ServerChanSendKey = %q, want %q", loaded.ServerChanSendKey, wantKey)
+	}
+}
+
 func TestLoadSettingsDefaultsCloseActionToAsk(t *testing.T) {
 	for name, content := range map[string]string{
 		"missing key":   "language: zh-CN\n",
