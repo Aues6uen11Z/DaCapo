@@ -1,6 +1,6 @@
 import {
   cloneElement, forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
-  type ButtonHTMLAttributes, type ReactElement, type ReactNode,
+  type ButtonHTMLAttributes, type FocusEvent as ReactFocusEvent, type ReactElement, type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type HTMLMotionProps } from "framer-motion";
@@ -260,6 +260,10 @@ export function Tooltip({ label, side = "top", children, delay = 420 }: { label:
     (props[name] as ((e: unknown) => void) | undefined)?.(e);
     fn();
   };
+  const onFocus = (e: ReactFocusEvent<HTMLElement>) => {
+    (props.onFocus as ((e: ReactFocusEvent<HTMLElement>) => void) | undefined)?.(e);
+    if (e.currentTarget.matches(":focus-visible")) show();
+  };
   const child = cloneElement(children as ReactElement<Record<string, unknown>>, {
     // The custom tooltip replaces the browser's native title popup.
     title: undefined,
@@ -269,7 +273,7 @@ export function Tooltip({ label, side = "top", children, delay = 420 }: { label:
       else if (childRef && typeof childRef === "object") childRef.current = el;
     },
     onMouseEnter: chain("onMouseEnter", show), onMouseLeave: chain("onMouseLeave", hide),
-    onMouseDown: chain("onMouseDown", hide), onFocus: chain("onFocus", show), onBlur: chain("onBlur", hide),
+    onMouseDown: chain("onMouseDown", hide), onFocus, onBlur: chain("onBlur", hide),
   });
   return (
     <>
