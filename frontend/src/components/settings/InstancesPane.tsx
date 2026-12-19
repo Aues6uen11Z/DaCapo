@@ -56,27 +56,29 @@ export function InstancesPane({ templates, setTemplates }: { templates: string[]
     <div>
       <PaneTitle title={t("settings.instances")} desc={t("settings.instanceDesc")} action={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>{t("settings.createNew")}</Button>} />
       <Group title={t("settings.instanceCount", { n: order.length })} footer={t("settings.readyHint")}>
-        <div className="scroll-quiet max-h-64 overflow-y-auto">
+        <div className="flex max-h-64 flex-col">
           {order.length > 0 && (
-            <SRow label={t("settings.selectAll")} className="bg-surface-2">
+            <SRow label={t("settings.selectAll")} className="shrink-0 bg-surface-2">
               <Switch label={t("settings.selectAll")} checked={allReady} onChange={(v) => updateReady(v)} />
             </SRow>
           )}
-          <AnimatePresence initial={false}>
-            {order.map((n) => (
-              <motion.div key={n} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring} className="relative overflow-hidden before:absolute before:left-3.5 before:right-0 before:top-0 before:h-px before:bg-line">
-                <SRow
-                  icon={<InstanceGlyph ready={!!ready[n]} state={states[n]} className={cn("rounded-[10px]", ready[n] ? "bg-bg-2 text-fg-2" : "bg-surface-2 text-fg-3")} />}
-                  label={n}
-                  desc={states[n] === "running" ? t("state.running") : states[n] === "failed" ? t("state.failed") : states[n] === "updating" ? t("state.updating") : ready[n] ? t("state.pending") : t("state.notReady")}
-                >
-                  <Switch label={`${n} · ${t("settings.ready")}`} checked={!!ready[n]} onChange={(v) => updateReady(v, n)} />
-                  <DeleteButton name={n} disabled={states[n] === "running" || states[n] === "updating"} onConfirm={() => remove(n)} />
-                </SRow>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-          {order.length === 0 && <div className="px-4 py-6 text-center text-[12.5px] text-fg-3">{t("settings.noInstances")}</div>}
+          <div className="scroll-quiet min-h-0 overflow-y-auto">
+            <AnimatePresence initial={false}>
+              {order.map((n) => (
+                <motion.div key={n} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring} className="relative overflow-hidden before:absolute before:left-3.5 before:right-0 before:top-0 before:h-px before:bg-line">
+                  <SRow
+                    icon={<InstanceGlyph ready={!!ready[n]} state={states[n]} className={cn("rounded-[10px]", ready[n] ? "bg-bg-2 text-fg-2" : "bg-surface-2 text-fg-3")} />}
+                    label={n}
+                    desc={states[n] === "running" ? t("state.running") : states[n] === "failed" ? t("state.failed") : states[n] === "updating" ? t("state.updating") : ready[n] ? t("state.pending") : t("state.notReady")}
+                  >
+                    <Switch label={`${n} · ${t("settings.ready")}`} checked={!!ready[n]} onChange={(v) => updateReady(v, n)} />
+                    <DeleteButton name={n} disabled={states[n] === "running" || states[n] === "updating"} onConfirm={() => remove(n)} />
+                  </SRow>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            {order.length === 0 && <div className="px-4 py-6 text-center text-[12.5px] text-fg-3">{t("settings.noInstances")}</div>}
+          </div>
         </div>
       </Group>
 
