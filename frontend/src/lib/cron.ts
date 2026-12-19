@@ -1,16 +1,44 @@
-// Same rules as the original utils/cron.ts, plus a tiny human-readable describer.
+// Matches the five-field syntax accepted by the backend's cron.ParseStandard.
+type CronRule = { min: number; max: number; names?: readonly string[] };
+
+const cronRules: CronRule[] = [
+  { min: 0, max: 59 },
+  { min: 0, max: 23 },
+  { min: 1, max: 31 },
+  { min: 1, max: 12, names: ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] },
+  { min: 0, max: 6, names: ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] },
+];
+
+const parseCronValue = (token: string, rule: CronRule) => {
+  if (/^\d+$/.test(token)) return Number(token);
+  const index = rule.names?.indexOf(token.toLowerCase()) ?? -1;
+  return index >= 0 ? rule.min + index : NaN;
+};
+
+const validCronField = (field: string, rule: CronRule) => {
+  if (!field) return false;
+  return field.split(",").every((part) => {
+    const [range, step, extra] = part.split("/");
+    if (extra !== undefined || (step !== undefined && (!/^\d+$/.test(step) || Number(step) === 0))) return false;
+    let start: number;
+    let end: number;
+    if (range === "*" || range === "?") {
+      start = rule.min;
+      end = rule.max;
+    } else {
+      const [from, to, more] = range.split("-");
+      if (more !== undefined) return false;
+      start = parseCronValue(from, rule);
+      end = to === undefined ? start : parseCronValue(to, rule);
+    }
+    return Number.isInteger(start) && Number.isInteger(end) && start >= rule.min && end <= rule.max && start <= end;
+  });
+};
+
 export const validateCron = (value: string) => {
   if (!value) return true;
   const parts = value.trim().split(/\s+/);
-  if (parts.length !== 5) return false;
-  const patterns = [
-    /^(\*|[0-5]?\d|\*\/[1-9][0-9]*)$/,
-    /^(\*|1?[0-9]|2[0-3]|\*\/[1-9][0-9]*)$/,
-    /^(\*|[1-9]|[12][0-9]|3[01]|\*\/[1-9][0-9]*|\?)$/,
-    /^(\*|[1-9]|1[0-2]|\*\/[1-9][0-9]*)$/,
-    /^(\*|[0-6]|\*\/[1-9][0-9]*|\?)$/,
-  ];
-  return parts.every((p, i) => patterns[i]?.test(p) ?? false);
+  return parts.length === 5 && parts.every((part, i) => validCronField(part, cronRules[i]));
 };
 
 const pad = (n: string) => n.padStart(2, "0");
@@ -28,6 +56,9 @@ export function describeCron(value: string, lang: string): string | null {
     if (d === "*" && mo === "*" && (w === "*" || w === "?")) return zh ? `每天 ${time}` : `Every day at ${time}`;
     if (d === "*" && mo === "*" && isNum(w))
       return zh ? `每${weekZh[+w]} ${time}` : `Every ${weekEn[+w]} at ${time}`;
+    const weekRange = /^([0-6])-([0-6])$/.exec(w);
+    if (d === "*" && mo === "*" && weekRange)
+      return zh ? `${weekZh[+weekRange[1]]}至${weekZh[+weekRange[2]]} ${time}` : `${weekEn[+weekRange[1]]}-${weekEn[+weekRange[2]]} at ${time}`;
     if (isNum(d) && mo === "*") return zh ? `每月 ${d} 日 ${time}` : `Monthly on day ${d} at ${time}`;
   }
   if (isNum(mi) && h.startsWith("*/") && d === "*" && mo === "*" && w === "*")

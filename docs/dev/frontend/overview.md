@@ -72,6 +72,7 @@ HTTP 与 WebSocket 地址按页面来源选择：协议为 `wails:`（macOS / Li
 - `settings/SettingsWindow.tsx`：带搜索的设置窗口；`InstancesPane`/`CreatePane` 管理与创建实例，运行 / 更新中禁用删除入口及确认按钮，
   `SchedulerPane` 计划与动作（含开机自启、两个全局快捷键），`NotificationPane` Server 酱推送，
   `GeneralPane` 语言、外观、连接 AI agent、监听范围 / 访问令牌与日志目录，`AboutPane` 版本与更新检查。
+  cron 输入框按后端 `cron.ParseStandard` 的五段语法校验，支持数字 / 名称、范围、列表和步长，例如 `0 18 * * 1-5`。
   实例列表和模板列表各自最大高度 256px，超出后沿用 `scroll-quiet` 在列表内部滚动；实例的「全部就绪」行固定在滚动区上方，滚动条只出现在实例行区域；标题、底部说明及设置内容区的整体滚动保留原布局。
   「连接 AI agent」复制中英文 MCP 连接提示词；高级详情用原生 `details` 显示 `dacapo` 和 `http://127.0.0.1:48596/mcp`。提示词只提示需要令牌，不包含令牌值，见 [mcp.md](../mcp.md)。
   两个快捷键输入框录制 `F1..F12` 或 `Ctrl / Alt / Super` 加字母、数字（可带 `Shift`，Super 对应 Cmd / Win）；保留实例切换键，`Backspace / Delete` 清除，`Tab` 移动焦点，`Esc` 退出录制。通过现有 `saveSettings` 保存 `schedulerShortcut` / `stopForegroundShortcut`，桌面立即重新注册，重开应用仍生效。录制期间经 `App.SetShortcutRecording` 暂停原绑定，输入框或窗口失焦、离开页面恢复；`shortcutErrors` 显示注册失败，浏览器模式显示只保存设置。
